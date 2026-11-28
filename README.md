@@ -122,7 +122,7 @@ Your voice is understood on your computer by the same open-source sherpa-onnx en
 
 ## Code signing policy
 
-The Windows programs are not signed yet (Windows shows an "unknown publisher" warning). The project has applied to the SignPath Foundation for free code signing. If approved: free code signing provided by SignPath.io, certificate by SignPath Foundation; only files built by this repository's GitHub Actions workflow are signed, each release approved by hand by the maintainer. The same text is on the download page. Privacy: see `PRIVACY.md`.
+The Windows programs are not signed (Windows shows an "unknown publisher" warning). The project applied to the SignPath Foundation for free code signing and was not accepted yet, because it is still new; it may apply again later. Download only from this repository's Releases. Privacy: see `PRIVACY.md`.
 
 ## Sync in short
 
