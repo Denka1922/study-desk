@@ -25,6 +25,7 @@
       "permissions.js",
       "preload.js",
       "security.js",
+      "settings/**/*",
       "ai/**/*",
       "!ai/tools/**",
       "sync/**/*",

@@ -49,6 +49,12 @@ Page code rules: classic script, ES5 style (`var`, `function`), everything insid
 | `.github/workflows/` | `build.yml` (test, build Windows and Mac, publish), `verify-catalog.yml` (manual: re-check model file fingerprints), `verify-turkish-listener.yml` (manual: measures the Turkish listener model and tests it; `scripts/verify-turkish-listener.js`) |
 | `README.md`, `FIRST-BUILD.md`, `PLAY-STORE.md`, `TEST-CHECKLIST.md` | guides for the owner |
 
+## Settings and languages
+- `desktop/settings/`: `storage.js` (sizes and removal), `meters.js` (RAM, CPU, GPU), `files.js` (folders), `ipc.js` (the five `study-desk:settings:*` channels). Started by `startSettings()` in `desktop/main.js`; the page reaches it through `studyDesk.settings` in `preload.js`.
+- `app/lang/`: `languages.json`, `en.json` (the keys), one file per language. After changing any of them run `node scripts/build-lang.js`: it writes the languages into `app/index.html` between `/*LANG-DATA-START*/` and `/*LANG-DATA-END*/` and copies the page to the phone app.
+- In the page the Settings code is the `st*` functions and the state object `SET` (not `ST`, that is ScrollTrigger). A local variable named `t` hides the translate function `t()`: do not name locals `t` in a function that translates.
+- Tests: `settings-*.test.js`, `settings.pw.test.js` (browser, with a fake desktop bridge), `lang.test.js`.
+
 ## Local and CLI AI (`desktop/ai/`)
 Flow: page -> `preload.js` -> `ipc.js` (checks the sender and every argument) -> `service.js` (one place that decides) -> the parts below. The page never gets a path, command, port or token.
 

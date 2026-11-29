@@ -1,0 +1,34 @@
+# Languages in Study Desk
+
+Study Desk's menus, Settings page and main buttons come in 20 languages. This folder holds them.
+
+## Which languages, and why
+
+The list follows the most spoken languages on Earth by **total speakers (first and second language)**, from Ethnologue's 2026 edition as shown on Wikipedia's [List of languages by total number of speakers](https://en.wikipedia.org/wiki/List_of_languages_by_total_number_of_speakers), checked against Britannica.
+
+In order: English, Mandarin Chinese (Simplified), Hindi, Spanish, Arabic, French, Bengali, Portuguese, Indonesian, Urdu, Russian, German, Japanese, Marathi, Vietnamese, Telugu, Swahili, Hausa, Turkish and Filipino.
+
+Three entries in the real top 25 are replaced on purpose, because an app interface needs a standard written form:
+
+- **Nigerian Pidgin** has no standard written form that apps use.
+- **Egyptian Arabic** is covered by Arabic (Modern Standard Arabic is what apps are written in).
+- **Western Punjabi** is taught and written in Urdu, which is already in the list.
+
+**Filipino** (Tagalog), the next language with a written standard, takes the 20th place.
+
+Arabic and Urdu are written right to left, and the page switches direction automatically.
+
+## What is translated
+
+The menus, the Settings page, the theme button, the page titles and the common buttons. Other screens (the calendar's form, the AI Tutor, and so on) are still in English and will be added in the same way.
+
+**These translations were made by a machine and may contain mistakes.** If you speak one of these languages, please fix them. It is the quickest way to help.
+
+## How to fix or add a translation
+
+1. Open the file for your language, for example `tr.json` for Turkish. Each line is `"key": "text"`.
+2. Change only the text on the right. Keep anything in `{curly braces}` exactly as it is: the app fills those in (a size, a name, a number). You can move them to fit your grammar.
+3. `en.json` is the English original. Do not add HTML or line breaks.
+4. Send a pull request on GitHub. Before you do, run `node scripts/build-lang.js` (it puts the languages into the page and tells you if a key is missing), and `node scripts/check.js`.
+
+To add a 21st language, add it to `languages.json`, copy `en.json` to `<code>.json`, translate it, and run the same command.

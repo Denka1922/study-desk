@@ -35,6 +35,7 @@ See [INSTALLATION.md](INSTALLATION.md) for step-by-step install and build instru
 - **Calendar and deadlines** with to-dos and shortcuts to the sites you use.
 - **Exams and grades** with averages.
 - **Light and dark themes.**
+- **Settings.** Storage (see and remove downloaded AI models and voices, and set a download limit), live memory, processor and graphics meters, the Study Desk folders, the interface language in 20 languages, and an About tab with the GitHub page of the build. Storage, meters and folders work in the Windows and Mac program; the phone shows the language and About tabs.
 - **AI Tutor** that can make a course outline, lessons, practice exams and revision, and answer questions. It has three ways to run (see below).
 - **Voice tutor.** In a lesson, press **Voice tutor**: the tutor writes a short script, reads it out loud, and asks you to explain the topic back in your own words, then answers what you typed. It runs on your computer (see below).
 - **Sync between your PC and your phone.** Scan a QR code once; after that changes on one device appear on the other. Choose **Same Wi-Fi** (no account), **Over the internet** (through a free relay you set up yourself) or **Both**. Everything is encrypted, and your data never goes to any server of ours. How it works: `SYNC.md`.
@@ -106,6 +107,8 @@ Your voice is understood on your computer by the same open-source sherpa-onnx en
 | `relay/` | The small internet relay (a free Cloudflare Worker you deploy yourself). It stores only encrypted data it cannot read. See `relay/README.md`. |
 | `SYNC.md` | How sync works and the exact message formats. |
 | `desktop/voice/` | The Voice tutor, PC side: the voice list, downloads, the worker that makes the sound, the listener (speech to text: `ears-*.js`), the cache and the VoiceStudio link. Main process only; the page only plays the sound it gets back. |
+| `desktop/settings/` | The Settings page, PC side: storage sizes and removal, the live meters, the folder list. Main process only; the page gets sizes and percentages, never a path to read. |
+| `app/lang/` | The 20 interface languages (one `.json` per language, `README.md` explains the list and how to fix a translation). `node scripts/build-lang.js` puts them into the page. |
 | `desktop/ai/` | The Local and CLI AI. It runs in the main process only; the page never gets a file path, command or port. |
 | `mobile/` | The Android project (Capacitor). Open `mobile/android` in Android Studio. |
 | `PRIVACY.md` | What leaves your device and why (no accounts, no analytics). A test checks that it names every server the app can contact. |

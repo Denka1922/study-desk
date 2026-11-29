@@ -36,11 +36,13 @@ function makeFake({ lock = true, isPackaged = false, template = null, mic = null
       quit: () => { log.quit++; },
       getPath: name => path.join(path.sep, 'fake-user-data', name),
       getGPUInfo: async () => ({ gpuDevice: [] }),
+      getVersion: () => '9.9.9',
+      getAppMetrics: () => [],
     },
     ipcMain: { handle: ch => { log.ipcChannels.push(ch); log.order.push('ipc'); } },
     BrowserWindow,
     Menu: { setApplicationMenu: m => { log.menu = m; }, buildFromTemplate: t => { log.template = t; return { built: true }; } },
-    shell: { openExternal: u => { log.openExternal.push(u); return Promise.resolve(); } },
+    shell: { openExternal: u => { log.openExternal.push(u); return Promise.resolve(); }, openPath: p => { log.openPath = (log.openPath || []).concat(p); return Promise.resolve(''); } },
     systemPreferences: mic ? { askForMediaAccess: async kind => { log.micAsked.push(kind); return mic === 'yes'; } } : undefined,
     session: { defaultSession: {
       setPermissionRequestHandler: fn => { log.reqPerm = fn; },
@@ -174,7 +176,8 @@ test('the AI service is created once, its IPC is registered before the page load
   assert.strictEqual(log.serviceCreated, 1);
   const { SYNC_CHANNELS } = require('../../desktop/sync/ipc');
   const { VOICE_CHANNELS } = require('../../desktop/voice/ipc');
-  assert.deepStrictEqual([...log.ipcChannels].sort(), [...AI_CHANNELS, ...SYNC_CHANNELS, ...VOICE_CHANNELS].sort());
+  const { SETTINGS_CHANNELS } = require('../../desktop/settings/ipc');
+  assert.deepStrictEqual([...log.ipcChannels].sort(), [...AI_CHANNELS, ...SYNC_CHANNELS, ...VOICE_CHANNELS, ...SETTINGS_CHANNELS].sort());
   assert.ok(log.order.indexOf('ipc') < log.order.indexOf('loadFile'), 'IPC first, then the page');
   assert.strictEqual(log.serviceDeps.dataDir, path.join(path.sep, 'fake-user-data', 'userData', 'ai'));
   assert.ok(typeof log.serviceDeps.hardwareReader === 'function' && log.serviceDeps.catalog && log.serviceDeps.engine && log.serviceDeps.runCli && log.serviceDeps.chatLocal && log.serviceDeps.download && log.serviceDeps.engineInstaller && log.serviceDeps.detectTools);

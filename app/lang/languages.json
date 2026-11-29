@@ -1,0 +1,22 @@
+[
+  { "code": "en", "native": "English", "name": "English", "dir": "ltr", "tags": ["en"] },
+  { "code": "zh", "native": "中文（简体）", "name": "Simplified Chinese", "dir": "ltr", "tags": ["zh"] },
+  { "code": "hi", "native": "हिन्दी", "name": "Hindi", "dir": "ltr", "tags": ["hi"] },
+  { "code": "es", "native": "Español", "name": "Spanish", "dir": "ltr", "tags": ["es"] },
+  { "code": "ar", "native": "العربية", "name": "Arabic", "dir": "rtl", "tags": ["ar"] },
+  { "code": "fr", "native": "Français", "name": "French", "dir": "ltr", "tags": ["fr"] },
+  { "code": "bn", "native": "বাংলা", "name": "Bengali", "dir": "ltr", "tags": ["bn"] },
+  { "code": "pt", "native": "Português", "name": "Portuguese", "dir": "ltr", "tags": ["pt"] },
+  { "code": "id", "native": "Bahasa Indonesia", "name": "Indonesian", "dir": "ltr", "tags": ["id", "in"] },
+  { "code": "ur", "native": "اردو", "name": "Urdu", "dir": "rtl", "tags": ["ur"] },
+  { "code": "ru", "native": "Русский", "name": "Russian", "dir": "ltr", "tags": ["ru"] },
+  { "code": "de", "native": "Deutsch", "name": "German", "dir": "ltr", "tags": ["de"] },
+  { "code": "ja", "native": "日本語", "name": "Japanese", "dir": "ltr", "tags": ["ja"] },
+  { "code": "mr", "native": "मराठी", "name": "Marathi", "dir": "ltr", "tags": ["mr"] },
+  { "code": "vi", "native": "Tiếng Việt", "name": "Vietnamese", "dir": "ltr", "tags": ["vi"] },
+  { "code": "te", "native": "తెలుగు", "name": "Telugu", "dir": "ltr", "tags": ["te"] },
+  { "code": "sw", "native": "Kiswahili", "name": "Swahili", "dir": "ltr", "tags": ["sw"] },
+  { "code": "ha", "native": "Hausa", "name": "Hausa", "dir": "ltr", "tags": ["ha"] },
+  { "code": "tr", "native": "Türkçe", "name": "Turkish", "dir": "ltr", "tags": ["tr"] },
+  { "code": "fil", "native": "Filipino", "name": "Filipino", "dir": "ltr", "tags": ["fil", "tl"] }
+]

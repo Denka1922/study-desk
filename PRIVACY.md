@@ -9,6 +9,7 @@ Study Desk is a free, open-source student planner for Windows, Mac and Android. 
 - There is **no account** and no login to us. We run **no server** and receive nothing from you.
 - There is **no analytics, no tracking, no advertising and no crash reporting**.
 - Your calendar, to-dos, grades and saved lessons are **stored on your own device**. They are not uploaded anywhere unless you turn on Sync (below).
+- The Settings page reads sizes, memory and processor use on your own computer and shows them to you. It makes no network request and sends nothing anywhere. "Copy details for a bug report" copies the version and the kind of computer to your clipboard only when you press it; you decide whether to paste it.
 - The program does not update itself and does not change your system settings. To remove it, uninstall it (on Android, remove the app or clear its data); that deletes what it stored.
 
 ## When something does leave your device

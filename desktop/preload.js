@@ -99,4 +99,19 @@ const voice = {
   },
 };
 
-contextBridge.exposeInMainWorld('studyDesk', { ai, sync, voice });
+// Settings page: what is stored on the disk, live RAM/CPU/GPU readings, and Study Desk's own folders (opened by name, never by path).
+const SETP = 'study-desk:settings:';
+const setcall = (name, arg) => ipcRenderer.invoke(SETP + name, arg).then(r => {
+  if (r && r.ok) return r.value;
+  return Promise.reject({ kind: 'bad', message: (r && r.error && typeof r.error.message === 'string') ? r.error.message : 'Settings could not read that.' });
+});
+const settings = {
+  version: 1,
+  storage: () => setcall('storage:usage'),
+  removeStorage: a => setcall('storage:remove', a),
+  meters: () => setcall('meters:read'),
+  filesInfo: () => setcall('files:info'),
+  openFolder: a => setcall('files:open', a),
+};
+
+contextBridge.exposeInMainWorld('studyDesk', { ai, sync, voice, settings });

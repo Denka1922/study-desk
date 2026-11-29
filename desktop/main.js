@@ -21,6 +21,11 @@ const { createStudio } = require('./voice/studio');
 const { createCache } = require('./voice/cache');
 const { createVoiceService } = require('./voice/service');
 const { registerVoiceIpc, VOICE_PROGRESS_CHANNEL } = require('./voice/ipc');
+const nodeOs = require('node:os');
+const { createStorage, dirSize } = require('./settings/storage');
+const { createMeters } = require('./settings/meters');
+const { createFiles } = require('./settings/files');
+const { registerSettingsIpc } = require('./settings/ipc');
 
 let win = null;
 let aiService = null;
@@ -83,6 +88,39 @@ function startSync() {
   syncIpc = registerSyncIpc({ ipcMain, getWindow: () => win, appFileUrl: pathToFileURL(appFile()).href });
 }
 
+// The Settings page: what is on the disk, live meters, and Study Desk's folders. It reads only, and removes only through the AI and voice services.
+function startSettings() {
+  const userData = app.getPath('userData');
+  const aiDir = path.join(userData, 'ai'), voiceDir = path.join(userData, 'voice-data');
+  const aiCat = loadCatalog(), voiceCat = loadVoiceCatalog();
+  let gpuName = '';
+  readHardware({ getGpuInfo: () => app.getGPUInfo('basic') }).then(h => { gpuName = (h.gpu && h.gpu.name) || ''; }).catch(() => {});
+  const storage = createStorage({
+    aiDir, voiceDir,
+    aiModels: (aiCat.models || []).filter(m => !m.listOnly).map(m => ({ id: m.id, title: m.title || m.name || m.id, file: m.file })),
+    voicePacks: (voiceCat.packs || []).map(p => ({ id: p.id, title: p.title })),
+    listenPacks: ((voiceCat.ears && voiceCat.ears.packs) || []).map(p => ({ id: p.id, title: p.title })),
+    handlers: {
+      removeAiModel: id => aiService.remove({ modelId: id }),
+      removeAiEngine: async () => { await aiService.stop(); await require('node:fs').promises.rm(path.join(aiDir, 'engine'), { recursive: true, force: true }); },
+      removeVoicePack: id => voiceService.remove({ packId: id }),
+      removeListenPack: id => voiceService.listenRemove({ packId: id }),
+      clearVoiceCache: () => createCache(path.join(voiceDir, 'voice', 'cache')).clear(),
+    },
+  });
+  const meters = createMeters({ getAppMetrics: () => app.getAppMetrics(), gpuName: () => gpuName });
+  const files = createFiles({
+    version: app.getVersion(), platform: process.platform, arch: process.arch, osRelease: nodeOs.release(), totalRamBytes: nodeOs.totalmem(), cores: nodeOs.cpus().length,
+    get gpuName() { return gpuName; }, versions: { electron: process.versions.electron, chrome: process.versions.chrome },
+    execPath: process.execPath, userData, aiDir, voiceDir, dirSize, openPath: p => shell.openPath(p),
+  });
+  const service = {
+    storageUsage: () => storage.usage(), storageRemove: id => storage.remove(id), readMeters: () => meters.read(),
+    filesInfo: () => files.info(), openFolder: id => files.open(id),
+  };
+  registerSettingsIpc({ ipcMain, service, appFileUrl: pathToFileURL(appFile()).href });
+}
+
 function stopAi() {
   if (aiService) Promise.resolve(aiService.shutdown()).catch(() => {});
   if (syncIpc) Promise.resolve(syncIpc.shutdown()).catch(() => {});
@@ -142,6 +180,7 @@ if (!app.requestSingleInstanceLock()) {
       : null);
     startAiService(); // IPC is ready before the page loads
     startSync();
+    try { startSettings(); } catch (e) { console.error('Settings could not start:', e && e.message); } // the planner must open even without Settings
     try { startVoice(); } catch (e) { console.error('The voice feature could not start:', e && e.message); } // the planner must open even without voice
     createWindow();
   });
