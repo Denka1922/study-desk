@@ -17,6 +17,10 @@ The AI Tutor's **Voice tutor**, which reads the lesson and asks you to explain i
 
 ![The Voice tutor card with a spoken answer in the answer box](site/shots/voice-light.webp)
 
+**Settings**, where you see and clear what Study Desk keeps on your computer (the Windows and Mac program), watch the memory, processor and graphics meters, open its folders and pick one of 20 languages:
+
+![The Settings page on the Storage tab, with the space used by AI models and voices and a Remove button for each](site/shots/settings-light.webp)
+
 Study Desk is one web page (`app/index.html`) that is packaged three ways:
 
 | Platform | How it is packaged | Where it comes from |
