@@ -4,7 +4,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { read, ROOT } = require('./helpers');
-const { buildData, inject, START, END } = require('../build-lang');
+const { buildData, inject, START, END, PLURAL_EXTRA } = require('../build-lang');
+const ownKeys = t => Object.keys(t).filter(k => !(PLURAL_EXTRA.test(k) && !(k in en)));
 
 const LANG_DIR = path.join(ROOT, 'app', 'lang');
 const list = JSON.parse(read('app/lang/languages.json'));
@@ -25,7 +26,8 @@ test('every language has its own file with exactly the English keys, and the rig
   assert.deepStrictEqual(fs.readdirSync(LANG_DIR).filter(f => /^[a-z]+\.json$/.test(f) && f !== 'languages.json').map(f => f.slice(0, -5)).sort(), [...EXPECTED].sort());
   for (const l of list) {
     const t = table(l.code);
-    assert.deepStrictEqual(Object.keys(t), Object.keys(en), l.code + ' keys');
+    assert.deepStrictEqual(ownKeys(t), Object.keys(en), l.code + ' keys');
+    for (const k of Object.keys(t).filter(k => !(k in en))) assert.ok((k.replace(PLURAL_EXTRA, '') + '.other') in en, l.code + ' extra key ' + k);
     assert.strictEqual(l.dir, ['ar', 'ur'].includes(l.code) ? 'rtl' : 'ltr', l.code + ' direction');
     assert.ok(/^[A-Za-z][A-Za-z \-]{0,29}$/.test(l.name), l.code + ' English name is usable as the AI tutor language');
     assert.ok(l.tags.length >= 1 && l.tags.every(x => /^[a-z]{2,3}$/.test(x)));
@@ -49,7 +51,7 @@ test('translations are real: no language except English is mostly English', () =
   for (const l of list.filter(x => x.code !== 'en')) {
     const t = table(l.code);
     const same = Object.keys(en).filter(k => t[k] === en[k]).length;
-    assert.ok(same <= 25, l.code + ' keeps ' + same + ' strings identical to English');
+    assert.ok(same <= Math.ceil(Object.keys(en).length * 0.15), l.code + ' keeps ' + same + ' strings identical to English');
   }
 });
 

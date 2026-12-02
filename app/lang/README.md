@@ -20,7 +20,9 @@ Arabic and Urdu are written right to left, and the page switches direction autom
 
 ## What is translated
 
-The menus, the Settings page, the theme button, the page titles and the common buttons. Other screens (the calendar's form, the AI Tutor, and so on) are still in English and will be added in the same way.
+The menus, the Settings page, the Overview, Calendar, To-Do, Grades and Shortcuts screens, the add and edit windows, the status texts, the Sync button, and dates and "in 3 days" style times in each language's own form. The AI Tutor, the local AI and voice screens and the Sync window are still in English and will be added in the same way.
+
+Some languages have more than one plural form (for example Russian and Arabic). Their files hold extra keys such as `rel.in.few`; `scripts/build-lang.js` accepts them only next to the matching `.other` key.
 
 **These translations were made by a machine and may contain mistakes.** If you speak one of these languages, please fix them. It is the quickest way to help.
 

@@ -345,6 +345,9 @@ test('the shared buttons (Cancel, Save, Add, Close, Done) follow the language, i
 test('no translation key goes unused, so the language files only hold what the page needs', () => {
   const html = read('app/index.html'); const code = html.slice(0, html.indexOf('/*LANG-DATA-START*/')) + html.slice(html.indexOf('/*LANG-DATA-END*/'));
   const dynamic = /^(settings\.tab\.|st\.group\.|fl\.folder\.|theme\.(auto|light|dark)$|view\.(calendar|todo|grades|links)\.(title|sub)$)/;
-  const unused = Object.keys(EN).filter(k => !dynamic.test(k) && !code.includes("'" + k + "'") && !code.includes('"' + k + '"'));
+  const quoted = k => code.includes("'" + k + "'") || code.includes('"' + k + '"');
+  // plural keys ("rel.in.one") are used through their base ("rel.in"); type names are built as 'type.' + kind
+  const base = k => k.replace(/\.(zero|one|two|few|many|other)$/, '');
+  const unused = Object.keys(EN).filter(k => !dynamic.test(k) && !/^type\./.test(k) && !quoted(k) && !quoted(base(k)));
   assert.deepStrictEqual(unused, []);
 });

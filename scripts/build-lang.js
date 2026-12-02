@@ -12,6 +12,7 @@ const START = '/*LANG-DATA-START*/';
 const END = '/*LANG-DATA-END*/';
 
 const readJson = name => JSON.parse(fs.readFileSync(path.join(LANG_DIR, name), 'utf8'));
+const PLURAL_EXTRA = /\.(zero|two|few|many)$/;
 const holes = s => (String(s).match(/\{\w+\}/g) || []).sort().join();
 
 function buildData() {
@@ -25,8 +26,18 @@ function buildData() {
       if (/[<>\r\n]/.test(t[k])) throw new Error(l.code + '.json: ' + k + ' has markup or a line break');
       if (holes(t[k]) !== holes(en[k])) throw new Error(l.code + '.json: ' + k + ' changes the {placeholders}');
     }
-    for (const k of Object.keys(t)) if (!(k in en)) throw new Error(l.code + '.json has an unknown key ' + k);
-    table[l.code] = Object.fromEntries(Object.keys(en).map(k => [k, t[k]]));
+    // Languages with more plural forms than English (Russian, Arabic ...) add keys such as "rel.in.few" next to an English "rel.in.other".
+    const extras = [];
+    for (const k of Object.keys(t)) {
+      if (k in en) continue;
+      const base = k.replace(PLURAL_EXTRA, '');
+      if (base === k || !((base + '.other') in en)) throw new Error(l.code + '.json has an unknown key ' + k);
+      if (typeof t[k] !== 'string' || !t[k].trim() || /[<>\r\n]/.test(t[k])) throw new Error(l.code + '.json: ' + k + ' is empty or has markup or a line break');
+      const allowed = new Set(String(en[base + '.other']).match(/\{\w+\}/g) || []);
+      for (const h of (t[k].match(/\{\w+\}/g) || [])) if (!allowed.has(h)) throw new Error(l.code + '.json: ' + k + ' uses ' + h + ' which the English text does not have');
+      extras.push(k);
+    }
+    table[l.code] = Object.fromEntries(Object.keys(en).concat(extras).map(k => [k, t[k]]));
   }
   const LS = new RegExp(String.fromCharCode(0x2028), 'g'), PS = new RegExp(String.fromCharCode(0x2029), 'g');
   const js = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(LS, '\\u2028').replace(PS, '\\u2029');
@@ -47,4 +58,4 @@ if (require.main === module) {
   console.log('Languages written into the page and the phone copy (' + (out.length - html.length) + ' characters changed).');
 }
 
-module.exports = { buildData, inject, START, END };
+module.exports = { buildData, inject, START, END, PLURAL_EXTRA };
