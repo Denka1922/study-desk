@@ -180,7 +180,7 @@ async function runCli(o) {
   if (!tool) throw new CliError('bad', 'Unknown AI tool.');
   const pathEnv = o.pathEnv != null ? o.pathEnv : defaultPath();
   const bin = resolveBinary(tool.binaries[0], pathEnv);
-  if (!bin) throw new CliError('nocli', tool.name + ' was not found on this computer. ' + tool.install);
+  if (!bin) throw new CliError('nocli', tool.name + ' was not found on this device. ' + tool.install);
   if (o.signal && o.signal.aborted) throw new CliError('cancelled', 'Cancelled.');
 
   const scratch = await fs.promises.mkdtemp(path.join(o.scratchRoot || os.tmpdir(), 'studydesk-cli-'));

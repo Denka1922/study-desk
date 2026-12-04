@@ -43,7 +43,7 @@ async function readGpuDefault(d = {}) {
   try {
     const r = parseNvidiaSmi(await exec('nvidia-smi', ['--query-gpu=utilization.gpu,memory.used,memory.total', '--format=csv,noheader,nounits']));
     if (r) return r;
-  } catch (e) { /* no NVIDIA tool on this computer */ }
+  } catch (e) { /* no NVIDIA tool on this device */ }
   if (platform === 'win32') {
     try {
       const r = parseGpuEngines(await exec('powershell', ['-NoProfile', '-NonInteractive', '-Command', PS_COUNTERS]));

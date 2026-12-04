@@ -67,5 +67,5 @@ test('PLAY-STORE.md says the Android app has no Local or CLI AI', () => {
 });
 
 test('the download page mentions Local and CLI on Windows and Mac in one sentence', () => {
-  has(read('site/index.html'), /command-line tool/i, /your own computer|on your computer/i);
+  has(read('site/index.html'), /command-line tool/i, /your own computer|on your device/i);
 });

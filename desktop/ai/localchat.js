@@ -23,7 +23,7 @@ function unfence(s) {
   return m ? m[1].trim() : s;
 }
 
-// Plain http request to the engine on this computer. The built-in fetch gives up after 5 minutes without a first byte,
+// Plain http request to the engine on this device. The built-in fetch gives up after 5 minutes without a first byte,
 // but the engine sends nothing until the whole answer is ready, and a slow processor can need longer than that.
 // Only the app's own limit (timeoutMs) applies. Returns the small part of a fetch Response that chatLocal uses.
 function localFetch(url, init) {

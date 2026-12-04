@@ -81,7 +81,7 @@ Do not send any API key or keystore password.
 
 ## H. Local AI (Windows and Mac program only; needs about 3 to 20 GB free disk space and an internet connection for the one-time download)
 
-- [ ] H1. AI Tutor > Local. The screen shows your computer: memory in GB, number of cores and your graphics card (or "no separate graphics card"). Compare with Task Manager (Windows) or About This Mac. It says what it will recommend and why.
+- [ ] H1. AI Tutor > Local. The screen shows your device: memory in GB, number of cores and your graphics card (or "no separate graphics card"). Compare with Task Manager (Windows) or About This Mac. It says what it will recommend and why.
 - [ ] H2. Press each power level (Light, Medium, High, Extra high, Max). The recommended model line updates each time, and the "may use up to ... of memory" text grows with the level. On a small PC a low level may offer only the smaller model.
 - [ ] H3. Press Download. You see the license link first. The progress bar moves; press Cancel, then Download again: it continues, it does not start over. Let it finish.
 - [ ] H4. Windows only: antivirus or SmartScreen may react to the downloaded engine (`llama-server`). If it asks, choose to allow it, and tell me exactly what it said.
@@ -121,7 +121,7 @@ Do not send any API key or keystore password.
 - [ ] J11. Relay: deploy it with `relay/README.md`, choose Over the internet, pair, turn the phone's Wi-Fi off (mobile data): changes still arrive within about 30 seconds.
 - [ ] J12. Both: works at home on Wi-Fi, and keeps working away from home.
 
-## K. Voice tutor (Windows and Mac program; the computer voice also works on Android and in the browser)
+## K. Voice tutor (Windows and Mac program; the device voice also works on Android and in the browser)
 K1. Open a lesson. A **Voice tutor** button is shown. Press it: a small card opens in the corner and nothing else on the page changes.
 K2. Press **Start** without downloading anything. The tutor thinks, then reads out loud with the computer's own voice. Check that you can hear it and that the words on the card follow the sound.
 K3. **Pause**, then **Resume**: it continues from the same sentence. **Stop** goes to the answer box.
@@ -132,7 +132,7 @@ K7. Close the card with the button and with Esc: the sound stops at once.
 K8. Disconnect the internet and read a lesson that was already read once: the downloaded voice still works.
 K9. Press **Remove** on a voice: it goes back to "not downloaded".
 K10. Mac only: if the first voice does not start, note the message on the card and tell us. (The downloaded engine is signed on the Mac only with an ad-hoc signature.)
-K11. If you run VoiceStudio on this computer: press **Check again**; its voices appear in the voice list.
+K11. If you run VoiceStudio on this device: press **Check again**; its voices appear in the voice list.
 
 ## L. Speaking your answers (Windows and Mac program only)
 L1. Under **More**, **Voices and listening**, press **Download** on **English (small)**. A bar shows progress, then it says installed. Without a listener, the Voice tutor card shows a note to download one and no microphone button.
@@ -145,7 +145,7 @@ L7. Mic open: say nothing for about 12 seconds. It closes and says nothing was h
 L8. Press **Esc** while the microphone is open: it stops first; a second **Esc** closes the card.
 L9. Switch back to **Push to talk** and check that the microphone never opens by itself.
 L10. Try a very short sound (a cough): you get "too short" or "nothing heard", not an error.
-L11. Disconnect the internet and speak: it still works (the listener is on this computer).
+L11. Disconnect the internet and speak: it still works (the listener is on this device).
 L12. Press **Remove** on the listener: the microphone button goes away.
 L13. Android: there is no microphone button and nothing is asked.
 L14. Mac only: if the listener does not start, note the message on the card and tell us.
@@ -159,5 +159,5 @@ M4. **Performance:** the memory and processor bars move while you open a heavy p
 M5. **Graphics (GPU):** on Windows with an NVIDIA, AMD or Intel card the bar moves while the AI runs (it follows the "GPU engine" counters, like Task Manager). On a Mac it says Mac does not let apps read graphics usage. This is the part that could not be tested before release: write down which card you tried.
 M6. **Study Desk files:** each **Open folder** button opens the right folder in Explorer or Finder.
 M7. **Language:** pick Turkish, then Arabic. Menus, Settings, Overview, Calendar, To-Do, Grades, Shortcuts, the add windows, the banner and the status line all change, with dates in that language; Arabic reads right to left and nothing runs off the screen. Reload: the choice is remembered. The AI Tutor, local AI, voice and Sync window are still in English (not translated yet).
-M8. **About:** the GitHub page, release notes and Report a problem links open in the browser. **Copy details for a bug report** copies text with the version and computer kind and nothing personal.
+M8. **About:** the GitHub page, release notes and Report a problem links open in the browser. **Copy details for a bug report** copies text with the version and device kind and nothing personal.
 M9. Android: Settings shows the gear button at the top, the Language and About tabs work, and Storage, Performance and Files say they are for the Windows and Mac program.

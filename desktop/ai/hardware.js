@@ -1,5 +1,5 @@
 'use strict';
-// Reads what the computer has, and says which engine build fits it.
+// Reads what the device has, and says which engine build fits it.
 const nodeOs = require('node:os');
 
 const VENDORS = { 0x10de: 'nvidia', 0x1002: 'amd', 0x1022: 'amd', 0x8086: 'intel', 0x106b: 'apple' };

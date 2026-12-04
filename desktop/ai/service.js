@@ -53,7 +53,7 @@ function createAiService(deps) {
     const b = budgetFor(level, hardware);
     if (hardware.totalRamBytes < m.minRamBytes || estimateNeedBytes(m, b.ctx) > b.ramBytes) {
       const s = await suggestion(hardware, level);
-      throw new AiServiceError('ram', m.name + ' needs more memory than the ' + level + ' power level allows on this computer. ' +
+      throw new AiServiceError('ram', m.name + ' needs more memory than the ' + level + ' power level allows on this device. ' +
         (s.modelId ? 'A smaller model fits: ' + catalog.models.find(x => x.id === s.modelId).name + '.' : 'Raise the power level or use a command-line AI tool.'), { suggestion: s });
     }
     return { hardware, budget: b };

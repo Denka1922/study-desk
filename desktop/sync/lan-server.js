@@ -104,7 +104,7 @@ function createLanServer(o) {
       for (let p = portStart; p <= portEnd; p++) {
         try { server = await listen(p); return { port: server.address().port }; } catch (e) { last = e; if (e.code !== 'EADDRINUSE' && e.code !== 'EACCES') break; }
       }
-      const err = new Error('No free port for sync on this computer (tried ' + portStart + '-' + portEnd + ').');
+      const err = new Error('No free port for sync on this device (tried ' + portStart + '-' + portEnd + ').');
       err.code = last && last.code; throw err;
     },
     stop() {

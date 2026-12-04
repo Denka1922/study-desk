@@ -1,5 +1,5 @@
 'use strict';
-// Runs the REAL voice engine and models, only when they are on this computer (otherwise skipped, so CI stays offline).
+// Runs the REAL voice engine and models, only when they are on this device (otherwise skipped, so CI stays offline).
 //   SD_VOICE_REAL_DIR=<folder with npm/node_modules/sherpa-onnx-node, npm/node_modules/sherpa-onnx-<platform>, m/<model folders>>
 const test = require('node:test');
 const assert = require('node:assert');
@@ -14,7 +14,7 @@ const plat = 'sherpa-onnx-' + (process.platform === 'win32' ? 'win' : process.pl
 const spec = (key, kind, model) => ({ key, kind, wrapperDir: path.join(DIR, 'npm', 'node_modules', 'sherpa-onnx-node'), platformDir: path.join(DIR, 'npm', 'node_modules', plat), packDir: path.join(DIR, 'm', model), threads: 2 });
 function wavInfo(f) { const b = fs.readFileSync(f); return { riff: b.toString('latin1', 0, 4), rate: b.readUInt32LE(24), seconds: (b.length - 44) / (b.readUInt32LE(28)) }; }
 
-test('Kokoro says an English sentence', { skip: !have && 'real voice files not on this computer', timeout: 180000 }, async () => {
+test('Kokoro says an English sentence', { skip: !have && 'real voice files not on this device', timeout: 180000 }, async () => {
   const h = createHost({}), out = path.join(os.tmpdir(), 'sd-real-kokoro.wav');
   try {
     await h.speak(spec('kokoro-en', 'kokoro', 'kokoro-int8-multi-lang-v1_0'), { text: 'Can you explain photosynthesis in your own words?', sid: 3, speed: 1, lang: 'en', out });
@@ -22,7 +22,7 @@ test('Kokoro says an English sentence', { skip: !have && 'real voice files not o
   } finally { h.stop(); }
 });
 
-test('Supertonic says Turkish with its special letters, and a different speed makes a different length', { skip: !have && 'real voice files not on this computer', timeout: 180000 }, async () => {
+test('Supertonic says Turkish with its special letters, and a different speed makes a different length', { skip: !have && 'real voice files not on this device', timeout: 180000 }, async () => {
   const h = createHost({}), a = path.join(os.tmpdir(), 'sd-real-tr1.wav'), b = path.join(os.tmpdir(), 'sd-real-tr2.wav');
   const text = 'Fotosentezi kendi cümlelerinle anlatabilir misin? Işık, su ve karbondioksit nasıl bir araya gelir?';
   try {
@@ -44,7 +44,7 @@ function pcm16k(file) { // 16-bit mono WAV at 16 kHz (the sample recordings that
 const earsSpec = (key, kind, model) => ({ ...spec(key, kind, model), init: { vadModel: path.join(DIR, 'm', 'silero_vad.onnx'), tune: {} } });
 const words = t => t.toLowerCase().replace(/[^a-z' ]+/g, ' ').split(/\s+/).filter(Boolean);
 
-test('the listener understands real English speech (Parakeet), and silence gives no words', { skip: !haveEars && 'real listening files not on this computer', timeout: 180000 }, async () => {
+test('the listener understands real English speech (Parakeet), and silence gives no words', { skip: !haveEars && 'real listening files not on this device', timeout: 180000 }, async () => {
   const h = createEarsHost({}); const s = earsSpec('parakeet-en', 'nemo-ctc', EARS.parakeet);
   try {
     const dir = path.join(DIR, 'm', EARS.parakeet, 'test_wavs');
@@ -62,7 +62,7 @@ test('the listener understands real English speech (Parakeet), and silence gives
   } finally { h.stop(); }
 });
 
-test('the small English listener (Moonshine) understands the same speech', { skip: !(haveEars && fs.existsSync(path.join(DIR, 'm', EARS.moonshine))) && 'real listening files not on this computer', timeout: 180000 }, async () => {
+test('the small English listener (Moonshine) understands the same speech', { skip: !(haveEars && fs.existsSync(path.join(DIR, 'm', EARS.moonshine))) && 'real listening files not on this device', timeout: 180000 }, async () => {
   const h = createEarsHost({}); const s = earsSpec('moonshine-en', 'moonshine', EARS.moonshine);
   try {
     const x = pcm16k(path.join(DIR, 'm', EARS.parakeet, 'test_wavs', '0.wav')), r = await h.speak(s, { samples: x });

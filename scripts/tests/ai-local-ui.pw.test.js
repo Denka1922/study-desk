@@ -144,7 +144,7 @@ test('Local screen: another model can be chosen; one that is too big is refused 
   assert.deepStrictEqual(errors, []); await ctx.close();
 });
 
-test('Local screen: models that no normal computer can run are listed apart, cannot be clicked, and say what they need', async () => {
+test('Local screen: models that no normal device can run are listed apart, cannot be clicked, and say what they need', async () => {
   const { ctx, page, errors } = await open();
   await goTutor(page); await page.waitForSelector('#ai-local-models');
   // the scripted bridge answers with two normal models plus two list-only ones
@@ -160,7 +160,7 @@ test('Local screen: models that no normal computer can run are listed apart, can
   const clickable = await page.locator('#ai-local-models [data-act="ai-local-model"]').count();
   assert.strictEqual(clickable, 2, 'only the two normal models can be clicked');
   const box = await text(page, '#ai-local-toobig');
-  assert.match(box, /Too big for normal computers/i);
+  assert.match(box, /Too big for normal devices/i);
   assert.match(box, /Nemotron 3 Ultra 550B/); assert.match(box, /several hundred GB/);
   assert.match(box, /Nemotron 3 Super 120B/); assert.match(box, /96 GB/);
   assert.ok(!/0 GB|NaN|null/.test(box), 'no made-up download size: ' + box);
@@ -249,7 +249,7 @@ test('CLI screen: lists the tools, disables missing ones, says where the data go
   const gem = page.locator('.ai-tool[data-id="gemini"]'); assert.match(await gem.innerText(), /Not found/); assert.match(await gem.innerText(), /npm install -g @google\/gemini-cli/);
   assert.strictEqual(await gem.locator('[data-act="ai-cli-pick"]').isDisabled(), true);
   assert.match(await text(page, '.ai-tool[data-id="goose"]'), /depends/i);
-  assert.match(await text(page, '#ai-cli'), /runs? on your (PC|computer)|stay on your (PC|computer)/i);
+  assert.match(await text(page, '#ai-cli'), /runs? on your (PC|computer|device)|stay on your (PC|computer|device)/i);
   await page.evaluate(() => { window.__fb.tools[1].found = true; window.__fb.tools[1].version = 'gemini 0.5'; });
   await page.click('[data-act="ai-cli-refresh"]'); await page.waitForFunction(() => !document.querySelector('.ai-tool[data-id="gemini"] [data-act="ai-cli-pick"]').disabled);
   assert.strictEqual((await calls(page, 'detect')).length, 2);

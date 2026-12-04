@@ -100,7 +100,7 @@ async function defaultSign(dir, serverPath) {
 async function ensureEngine(o) {
   const assetId = engineAssetFor(o.hardware);
   const asset = assetId && o.catalog.engine.assets[assetId];
-  if (!asset) throw new EngineError('Local AI is not available on this computer.');
+  if (!asset) throw new EngineError('Local AI is not available on this device.');
   const root = path.join(o.dataDir, 'engine', o.catalog.engine.tag);
   const dir = path.join(root, assetId);
   const serverPath = path.join(dir, asset.serverPath);

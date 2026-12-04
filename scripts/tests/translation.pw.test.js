@@ -77,3 +77,25 @@ test('the text on the page switches the moment another language is chosen', asyn
   assert.ok(after.includes(T('tr')['td.title'] || after), 'the To-Do page is in Turkish');
   await ctx.close();
 });
+
+test('nothing says the planner is saved in the browser: the label is gone, in every language', async () => {
+  const fs = require('node:fs');
+  const list = JSON.parse(read('app/lang/languages.json')).map(l => l.code);
+  for (const code of list) {
+    const t = T(code);
+    assert.ok(!('ch.savedBrowser' in t), code + ' still has the saved-in-browser text');
+  }
+  assert.ok(!/browser/i.test(Object.values(EN).join(' ')), 'English wording still mentions the browser');
+  const ctx = await (await browser()).newContext({ viewport: { width: 390, height: 800 }, locale: 'en-US' });
+  const page = await ctx.newPage();
+  await page.goto(PG.url); await page.waitForSelector('#view[data-vw]');
+  await page.click('.tab[data-view="todo"]');
+  await page.fill('#t-title', 'Read chapter 3');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(600);
+  const shown = await page.evaluate(() => Array.from(document.querySelectorAll('.status')).filter(n => n.offsetParent !== null).map(n => n.innerText));
+  assert.deepStrictEqual(shown, [], 'no saving label is shown while saving on the device');
+  const body = await page.evaluate(() => document.body.innerText);
+  assert.ok(!/in this browser|saved in the browser/i.test(body));
+  await ctx.close();
+});

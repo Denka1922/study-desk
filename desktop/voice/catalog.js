@@ -20,7 +20,7 @@ function hostAllowed(url) {
 
 function loadVoiceCatalog() { return JSON.parse(fs.readFileSync(path.join(__dirname, 'catalog.json'), 'utf8')); }
 
-// 'win-x64' | 'darwin-arm64' | 'darwin-x64', or null when the engine has no build for this computer.
+// 'win-x64' | 'darwin-arm64' | 'darwin-x64', or null when the engine has no build for this device.
 function platformKey(platform, arch) {
   const k = (platform === 'win32' ? 'win' : platform) + '-' + arch;
   return PLATFORMS.includes(k) ? k : null;

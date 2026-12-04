@@ -1,5 +1,5 @@
 'use strict';
-// Chooses which downloadable model suits this computer, power level and tutor language.
+// Chooses which downloadable model suits this device, power level and tutor language.
 const { LEVEL_ORDER, budgetFor, GIB } = require('./levels');
 const { engineAssetFor } = require('./hardware');
 
@@ -42,8 +42,8 @@ function recommend({ hardware, level, language, catalog }) {
     const idx = LEVEL_ORDER.indexOf(level);
     const raiseTo = LEVEL_ORDER.slice(idx + 1).find(l => pick(models, hardware, budgetFor(l, hardware), language));
     const reason = raiseTo
-      ? 'The ' + level + ' power level leaves too little memory for an AI model on this computer. Choose ' + raiseTo + ' or a higher level, or use a command-line AI tool.'
-      : 'This computer has too little free memory (' + gb(hardware.totalRamBytes) + ' in total) to run an AI model well. Use a command-line AI tool or your own API key instead.';
+      ? 'The ' + level + ' power level leaves too little memory for an AI model on this device. Choose ' + raiseTo + ' or a higher level, or use a command-line AI tool.'
+      : 'This device has too little free memory (' + gb(hardware.totalRamBytes) + ' in total) to run an AI model well. Use a command-line AI tool or your own API key instead.';
     const r = { ok: false, reason, suggest: 'cli' };
     if (raiseTo) r.raiseTo = raiseTo;
     return r;

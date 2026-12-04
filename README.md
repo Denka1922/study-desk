@@ -17,7 +17,7 @@ The AI Tutor's **Voice tutor**, which reads the lesson and asks you to explain i
 
 ![The Voice tutor card with a spoken answer in the answer box](site/shots/voice-light.webp)
 
-**Settings**, where you see and clear what Study Desk keeps on your computer (the Windows and Mac program), watch the memory, processor and graphics meters, open its folders and pick one of 20 languages:
+**Settings**, where you see and clear what Study Desk keeps on your device (the Windows and Mac program), watch the memory, processor and graphics meters, open its folders and pick one of 20 languages:
 
 ![The Settings page on the Storage tab, with the space used by AI models and voices and a Remove button for each](site/shots/settings-light.webp)
 
@@ -41,7 +41,7 @@ See [INSTALLATION.md](INSTALLATION.md) for step-by-step install and build instru
 - **Light and dark themes.**
 - **Settings.** Storage (see and remove downloaded AI models and voices, and set a download limit), live memory, processor and graphics meters, the Study Desk folders, the interface language in 20 languages, and an About tab with the GitHub page of the build. Storage, meters and folders work in the Windows and Mac program; the phone shows the language and About tabs.
 - **AI Tutor** that can make a course outline, lessons, practice exams and revision, and answer questions. It has three ways to run (see below).
-- **Voice tutor.** In a lesson, press **Voice tutor**: the tutor writes a short script, reads it out loud, and asks you to explain the topic back in your own words, then answers what you typed. It runs on your computer (see below).
+- **Voice tutor.** In a lesson, press **Voice tutor**: the tutor writes a short script, reads it out loud, and asks you to explain the topic back in your own words, then answers what you typed. It runs on your device (see below).
 - **Sync between your PC and your phone.** Scan a QR code once; after that changes on one device appear on the other. Choose **Same Wi-Fi** (no account), **Over the internet** (through a free relay you set up yourself) or **Both**. Everything is encrypted, and your data never goes to any server of ours. How it works: `SYNC.md`.
 - **No account and no server of ours.** Everything is stored on your device; sync goes directly between your devices (or through your own relay).
 
@@ -51,13 +51,13 @@ Choose one on the Tutor setup screen.
 
 | Mode | Where | How it works | Does your text leave the computer? |
 |---|---|---|---|
-| **Local** | Windows and Mac program only | Downloads an open model (NVIDIA Nemotron, GLM or Qwen3) and the open-source [llama.cpp](https://github.com/ggml-org/llama.cpp) engine once, then answers on your computer. | No |
+| **Local** | Windows and Mac program only | Downloads an open model (NVIDIA Nemotron, GLM or Qwen3) and the open-source [llama.cpp](https://github.com/ggml-org/llama.cpp) engine once, then answers on your device. | No |
 | **CLI** | Windows and Mac program only | Uses an AI command-line tool you already have installed and signed in to: OpenAI Codex CLI, Gemini CLI or goose. | Usually yes: these tools mostly use a cloud service. The screen says so for each tool. |
 | **Online key** | Everywhere, including Android and the web page | Your own API key for Gemini, OpenAI or Anthropic. | Yes, to the provider you choose |
 
 Local mode details:
 
-- It reads your computer (memory, processor cores, graphics card) and suggests a model.
+- It reads your device (memory, processor cores, graphics card) and suggests a model.
 - Five power levels (Light, Medium, High, Extra high, Max) limit how much memory and processor it may use.
 - A token counter shows the last answer and the session total.
 - Downloads are pinned to exact files and checked with a SHA-256 fingerprint before use.
@@ -82,9 +82,9 @@ Where the voice comes from, from least to most setup:
 | **Computer voice** | Everywhere (the voice your system already has) | None | Whatever your system has installed. Some systems' voices use the internet; the card does not control that. |
 | **Kokoro** | Windows and Mac program | About 132 MB, once | English |
 | **Supertonic 3** | Windows and Mac program | About 129 MB, once | 31 languages, including Turkish and English |
-| **VoiceStudio** | Windows and Mac program | None from us | If you already run [VoiceStudio](https://github.com/debpalash/VoiceStudio) on this computer, the card finds it and lists its voices |
+| **VoiceStudio** | Windows and Mac program | None from us | If you already run [VoiceStudio](https://github.com/debpalash/VoiceStudio) on this device, the card finds it and lists its voices |
 
-The two downloadable voices run on your computer with the open-source [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) engine (Apache-2.0). The script text never leaves the computer when you use them. The AI that writes the script is the one you chose for the Tutor, so that part works as described above. Downloads use the same safety rules as the Local AI: pinned files, a fingerprint check before use, only GitHub, Hugging Face and the npm registry as sources. Spoken lines are remembered in a small cache (at most 150 MB) so a lesson read twice is not made twice. **Remove** on the card deletes a voice.
+The two downloadable voices run on your device with the open-source [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) engine (Apache-2.0). The script text never leaves the computer when you use them. The AI that writes the script is the one you chose for the Tutor, so that part works as described above. Downloads use the same safety rules as the Local AI: pinned files, a fingerprint check before use, only GitHub, Hugging Face and the npm registry as sources. Spoken lines are remembered in a small cache (at most 150 MB) so a lesson read twice is not made twice. **Remove** on the card deletes a voice.
 
 Why VoiceStudio is not bundled: it is a separate program under the AGPL licence and its default voice files are not free for commercial use, so Study Desk only talks to it over `127.0.0.1` when you run it yourself. Nothing of it is copied into Study Desk.
 
@@ -99,7 +99,7 @@ You choose how the microphone behaves, and the choice is remembered:
 - **Push to talk** (the default): press **Speak**, talk, press **Stop**. Nothing is listened to unless you pressed the button.
 - **Mic open**: on your turn the microphone opens by itself and stops about a second and a half after you stop talking. If you say nothing for 12 seconds it closes. The first time, you press the microphone button yourself (the system asks for permission); after that it opens on its own on later turns, but only while the answer box is empty.
 
-Your voice is understood on your computer by the same open-source sherpa-onnx engine (with the Silero voice-activity detector) and is never sent anywhere. Only the microphone is ever requested (never the camera or the screen), and only for Study Desk's own page. A recording lasts at most 110 seconds. **Esc** stops it. Turkish is prepared (the `Verify Turkish listener` check in `FIRST-BUILD.md`) but is not offered for download until that check has passed. The Android app has no listener yet, so it shows no microphone button.
+Your voice is understood on your device by the same open-source sherpa-onnx engine (with the Silero voice-activity detector) and is never sent anywhere. Only the microphone is ever requested (never the camera or the screen), and only for Study Desk's own page. A recording lasts at most 110 seconds. **Esc** stops it. Turkish is prepared (the `Verify Turkish listener` check in `FIRST-BUILD.md`) but is not offered for download until that check has passed. The Android app has no listener yet, so it shows no microphone button.
 
 ## Project layout
 
@@ -170,7 +170,7 @@ GSAP (animation), `qrcode-generator` (draws the QR code, MIT) and `jsQR` (reads 
 - The programs are **not code-signed** with a paid certificate. Windows shows "unknown publisher" and macOS asks you to allow the app once. See [INSTALLATION.md](INSTALLATION.md).
 - No key, password or signing file belongs in this repository. `.gitignore` excludes keystores and `*.apk`, and a test fails if a keystore file appears.
 - Local AI listens only on `127.0.0.1` with a random port and a one-time token.
-- CLI mode runs the tool in read-only, one-question mode. Some tools can still read files on your computer, so never put passwords or other secrets in your questions.
+- CLI mode runs the tool in read-only, one-question mode. Some tools can still read files on your device, so never put passwords or other secrets in your questions.
 
 ## Contributing
 

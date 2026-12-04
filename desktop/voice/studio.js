@@ -1,6 +1,6 @@
 'use strict';
 // Optional link to VoiceStudio (https://github.com/debpalash/VoiceStudio), a separate program the student installs themselves.
-// Study Desk never bundles or downloads it (it has its own licence); it only talks to it on this computer, over localhost.
+// Study Desk never bundles or downloads it (it has its own licence); it only talks to it on this device, over localhost.
 const BASE = 'http://127.0.0.1:3900';
 const FIND_TIMEOUT_MS = 1500;
 const SPEAK_TIMEOUT_MS = 5 * 60 * 1000; // heavy voices can be slow without a graphics card
@@ -54,7 +54,7 @@ function createStudio(o = {}) {
         if (e && e.kind) throw e;
         if (signal && signal.aborted) throw Object.assign(new Error('The voice was stopped.'), { kind: 'cancelled' });
         if (e && e.name === 'AbortError') throw Object.assign(new Error('VoiceStudio took too long. A lighter voice may be faster.'), { kind: 'timeout' });
-        throw Object.assign(new Error('Could not reach VoiceStudio on this computer. Is it still running?'), { kind: 'network' });
+        throw Object.assign(new Error('Could not reach VoiceStudio on this device. Is it still running?'), { kind: 'network' });
       } finally { t.done(); }
     },
   };

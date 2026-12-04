@@ -50,7 +50,7 @@ function engineInstalled(dataDir, catalog, hardware) {
 
 async function ensureEngine(o) {
   const p = enginePaths(o.dataDir, o.catalog, o.hardware);
-  if (!p) throw new VoiceError('Offline voices are not available on this computer. The built-in computer voice still works.');
+  if (!p) throw new VoiceError('Offline voices are not available on this device. The built-in device voice still works.');
   if (engineInstalled(o.dataDir, o.catalog, o.hardware)) return p;
   await fs.promises.rm(p.root, { recursive: true, force: true });
   const e = o.catalog.engine;

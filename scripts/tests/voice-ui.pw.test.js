@@ -1,5 +1,5 @@
 'use strict';
-// The Voice tutor overlay, run in the real page with a scripted fake voice bridge (and a fake computer voice).
+// The Voice tutor overlay, run in the real page with a scripted fake voice bridge (and a fake device voice).
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadPlaywright, pageWithExports } = require('./helpers');
@@ -145,7 +145,7 @@ test('language: a named course language wins, otherwise the letters in the text 
   await ctx.close();
 });
 
-test('voice names: packs and studio voices round-trip, a voice id may contain colons, anything else is the computer voice', async () => {
+test('voice names: packs and studio voices round-trip, a voice id may contain colons, anything else is the device voice', async () => {
   const { ctx, page } = await open();
   const r = await page.evaluate(() => [vcParse('pack:kokoro-en:af_heart'), vcParse('pack:p:a:b'), vcParse('studio:My Voice'), vcParse('os:tv'), vcParse('os:'), vcParse('junk'), vcParse(null)]);
   assert.deepStrictEqual(r, [{ kind: 'pack', packId: 'kokoro-en', voiceId: 'af_heart' }, { kind: 'pack', packId: 'p', voiceId: 'a:b' }, { kind: 'studio', voiceId: 'My Voice' }, { kind: 'os', uri: 'tv' }, { kind: 'os', uri: '' }, { kind: 'os', uri: '' }, { kind: 'os', uri: '' }]);
@@ -170,8 +170,8 @@ test('the speak prompt: spoken style, the student text is wrapped as data, reply
   await ctx.close();
 });
 
-test('lesson screen: the Voice tutor button shows with a bridge or a computer voice, and not when there is neither', async () => {
-  for (const [name, o, want] of [['bridge only', { os: false }, 1], ['computer voice only', { bridge: false, os: true }, 1], ['neither', { bridge: false, os: false }, 0]]) {
+test('lesson screen: the Voice tutor button shows with a bridge or a device voice, and not when there is neither', async () => {
+  for (const [name, o, want] of [['bridge only', { os: false }, 1], ['device voice only', { bridge: false, os: true }, 1], ['neither', { bridge: false, os: false }, 0]]) {
     const { ctx, page, errors } = await open(o); await toLesson(page);
     assert.strictEqual(await page.locator('[data-act="vc-open"]').count(), want, name);
     assert.strictEqual(await page.locator('#ai-course [data-act="vc-open"], #ai-new [data-act="vc-open"]').count(), 0, 'only on a lesson');
@@ -194,7 +194,7 @@ test('a full session with a downloaded voice: start, hear the script piece by pi
   const sp = await fbCalls(page, 'speak');
   assert.deepStrictEqual(sp.map(s => s.text), ['Welcome to this lesson on right triangles. A right triangle has one square corner. The long side is called the hypotenuse.', 'Can you explain in your own words what the hypotenuse is?']);
   assert.ok(sp.every(s => s.source === 'pack' && s.packId === 'kokoro-en' && s.voiceId === 'af_heart' && s.lang === 'en' && s.speed === 1), JSON.stringify(sp[0]));
-  assert.strictEqual(await page.evaluate(() => window.__os.spoken.length), 0, 'the computer voice stayed quiet');
+  assert.strictEqual(await page.evaluate(() => window.__os.spoken.length), 0, 'the device voice stayed quiet');
   assert.match(await page.locator('#vc-cap').innerText(), /^Can you explain in your own words/, 'the question stays on screen');
   assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'vc-ans', 'focus moves to the answer box');
   // empty answer is refused, then a real one is sent with Enter
@@ -288,7 +288,7 @@ test('a voice that fails pauses the reading with a plain message; Try again play
   assert.deepStrictEqual(errors, []); await ctx.close();
 });
 
-test('the computer voice is used when nothing is downloaded: right language, speed and voice', async () => {
+test('the device voice is used when nothing is downloaded: right language, speed and voice', async () => {
   const { ctx, page, errors } = await open({ os: true, pre: `window.__noPacks=1;` });
   await page.evaluate(() => { window.__fb.installed = []; });
   await toLesson(page);
@@ -304,7 +304,7 @@ test('the computer voice is used when nothing is downloaded: right language, spe
   assert.deepStrictEqual(errors, []); await ctx.close();
 });
 
-test('without the desktop app the overlay has no download section and works with the computer voice', async () => {
+test('without the desktop app the overlay has no download section and works with the device voice', async () => {
   const { ctx, page, errors } = await open({ bridge: false, os: true }); await toLesson(page);
   await page.click('[data-act="vc-open"]'); await page.waitForSelector('#vc-voice');
   assert.strictEqual(await page.locator('#vc details').count(), 0);
@@ -321,7 +321,7 @@ test('the voice list: downloaded voices first, voices that cannot speak the cour
   const groups = await page.$$eval('#vc-voice optgroup', gs => gs.map(g => ({ label: g.label, opts: [...g.querySelectorAll('option')].map(o => ({ v: o.value, d: o.disabled })) })));
   assert.strictEqual(groups[0].label, 'Kokoro (does not speak Turkish)'); assert.ok(groups[0].opts.every(o => o.d));
   assert.strictEqual(groups[1].label, 'Supertonic 3'); assert.ok(groups[1].opts.every(o => !o.d));
-  assert.strictEqual(groups[2].label, 'This computer');
+  assert.strictEqual(groups[2].label, 'This device');
   assert.strictEqual(await page.locator('#vc-voice').inputValue(), 'pack:supertonic-3:v1');
   await page.click('#vc-main'); await waitPhase(page, 'listening');
   const sp = await fbCalls(page, 'speak');
@@ -392,7 +392,7 @@ test('removing a voice and checking for VoiceStudio call the bridge; offline voi
   await ctx.close();
   const b = await open(); await b.page.evaluate(() => { window.__fb.avail = false; }); await toLesson(b.page);
   await b.page.click('[data-act="vc-open"]'); await b.page.waitForSelector('#vc details'); await b.page.click('#vc summary');
-  await b.page.waitForFunction(() => /not available on this computer/.test(document.querySelector('#vc details').innerText));
+  await b.page.waitForFunction(() => /not available on this device/.test(document.querySelector('#vc details').innerText));
   assert.strictEqual(await b.page.locator('[data-act="vc-install"]').count(), 0);
   assert.deepStrictEqual(errors, []); assert.deepStrictEqual(b.errors, []); await b.ctx.close();
 });
@@ -540,7 +540,7 @@ test('review: a voice that is stopped from outside (not by the student) pauses w
 
 test('review: a VoiceStudio that cannot be reached says so, instead of talking about a download', async () => {
   const { ctx, page, errors } = await open(); await toLesson(page);
-  await page.evaluate(() => { window.__fb.studio = { found: true, voices: [{ id: 'alloy', name: 'Alloy' }] }; window.__fb.speakFail = { kind: 'network', message: 'Could not reach VoiceStudio on this computer. Is it still running?' }; });
+  await page.evaluate(() => { window.__fb.studio = { found: true, voices: [{ id: 'alloy', name: 'Alloy' }] }; window.__fb.speakFail = { kind: 'network', message: 'Could not reach VoiceStudio on this device. Is it still running?' }; });
   await page.click('[data-act="vc-open"]'); await page.waitForSelector('#vc-voice');
   await page.selectOption('#vc-voice', 'studio:alloy'); await page.click('#vc-main');
   await page.waitForFunction(() => vc.phase === 'paused');
@@ -561,7 +561,7 @@ test('review: a change of voice or speed cancels the work still queued in the de
   assert.deepStrictEqual(errors, []); await ctx.close();
 });
 
-test('review: the computer voice that never starts gives a message instead of staying on "speaking" for ever', async () => {
+test('review: the device voice that never starts gives a message instead of staying on "speaking" for ever', async () => {
   const { ctx, page, errors } = await open({ os: true, pre: `window.__noPacks=1; window.__fastDog=1;` });
   await page.evaluate(() => { window.__fb.installed = []; });
   await toLesson(page);
@@ -569,6 +569,6 @@ test('review: the computer voice that never starts gives a message instead of st
   await page.evaluate(() => { window.speechSynthesis.speak = function () {}; const st = window.setTimeout; window.setTimeout = function (f, ms) { return st(f, ms === 10000 ? 50 : ms); }; });
   await page.click('[data-act="vc-open"]'); await page.waitForSelector('#vc-voice'); await page.click('#vc-main');
   await page.waitForFunction(() => vc.phase === 'paused', null, { timeout: 5000 });
-  assert.match(await page.locator('#vc-err').innerText(), /computer voice did not start/i);
+  assert.match(await page.locator('#vc-err').innerText(), /device voice did not start/i);
   assert.deepStrictEqual(errors, []); await ctx.close();
 });

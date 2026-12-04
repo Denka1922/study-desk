@@ -1,7 +1,7 @@
 'use strict';
 // Runs in its own process (Electron's own Node, started with ELECTRON_RUN_AS_NODE), like worker.js. It loads the downloaded
 // engine, keeps one listening model in memory, finds the speech in a recording, and turns it into text. The recording never
-// leaves the computer and is never written to disk.
+// leaves the device and is never written to disk.
 const path = require('node:path');
 const { RATE, recogConfig, vadConfig, prepareSegment } = require('./ears-config');
 

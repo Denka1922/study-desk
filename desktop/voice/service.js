@@ -57,7 +57,7 @@ function createVoiceService(o) {
   // One install at a time for voices and listening models alike. `ears` is true for a listening model, which also needs the
   // small shared voice-activity file.
   async function installWith(pack, ears) {
-    if (!available()) throw err('Offline voices are not available on this computer. The built-in computer voice still works.', 'engine');
+    if (!available()) throw err('Offline voices are not available on this device. The built-in device voice still works.', 'engine');
     if (installing) throw err('A voice is already being installed. Wait for it to finish.', 'bad');
     const ctl = new AbortController();
     installing = { packId: pack.id, ctl };

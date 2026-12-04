@@ -106,7 +106,7 @@ test('preload unwraps the answer, rejects with a plain {kind, message}, and pass
 const wav = () => Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVE'), Buffer.alloc(40)]);
 const reply = (status, body) => ({ ok: status < 300, status, json: async () => body, arrayBuffer: async () => (Buffer.isBuffer(body) ? body : Buffer.from(String(body))) });
 
-test('VoiceStudio is only ever contacted on this computer, port 3900', () => { assert.strictEqual(BASE, 'http://127.0.0.1:3900'); });
+test('VoiceStudio is only ever contacted on this device, port 3900', () => { assert.strictEqual(BASE, 'http://127.0.0.1:3900'); });
 
 test('VoiceStudio is found only when its health check answers; voices are read defensively', async () => {
   const urls = [];

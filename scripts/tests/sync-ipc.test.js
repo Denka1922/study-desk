@@ -99,9 +99,9 @@ test('reply validates its shape', async () => {
 });
 
 test('error messages that go back to the page are short plain text', async () => {
-  const r = rig(); r.service.start = async () => { throw new Error('No free port for sync on this computer.'); };
+  const r = rig(); r.service.start = async () => { throw new Error('No free port for sync on this device.'); };
   const res = await r.call('start', ok, GOOD_START);
-  assert.deepStrictEqual(res, { ok: false, error: { message: 'No free port for sync on this computer.' } });
+  assert.deepStrictEqual(res, { ok: false, error: { message: 'No free port for sync on this device.' } });
 });
 
 // ---- preload -----------------------------------------------------------------------------------------------------
