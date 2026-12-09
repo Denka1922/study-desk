@@ -9,7 +9,7 @@ const PG = pageWithExports(['go']);
 const T = code => JSON.parse(read('app/lang/' + code + '.json'));
 const EN = T('en');
 // Keys added when the pages themselves were translated (the menu and Settings were done before).
-const PAGE_KEY = /^(type|rel|due\.overdue|ov|cal|td|gr|lk|md|ch)\.|^sy\.button$/;
+const PAGE_KEY = /^(type|rel|due\.overdue|ov|cal|td|gr|lk|md|ch|ait|ain|aie)\.|^sy\.button$/;
 const LANGS = ['tr', 'es', 'ar', 'ru', 'de', 'ja'];
 const VIEWS = ['overview', 'calendar', 'todo', 'grades', 'links'];
 
@@ -56,6 +56,9 @@ for (const code of LANGS) {
     await page.click('.side .nav-btn[data-view="links"]'); await page.click('[data-act="add-link"]');
     await page.waitForSelector('.modal, [role="dialog"]'); seen += '\n' + await visibleWording(page);
     await page.keyboard.press('Escape');
+    // the AI Tutor: the setup screen, then the new-course form (a key is saved so the form opens)
+    await page.click('.side .nav-btn[data-view="tutor"]'); await page.waitForSelector('#view[data-vw="tutor"]');
+    seen += '\n' + await visibleWording(page);
     assert.deepStrictEqual(errors, []);
     const left = fragments().filter(f => !tr[f.key] || !tr[f.key].includes(f.frag)).filter(f => seen.includes(f.frag)).map(f => f.key + ' → "' + f.frag + '"');
     assert.deepStrictEqual(left, [], code + ' still shows English: ' + left.join(', '));

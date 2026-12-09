@@ -20,7 +20,7 @@ Arabic and Urdu are written right to left, and the page switches direction autom
 
 ## What is translated
 
-The menus, the Settings page, the Overview, Calendar, To-Do, Grades and Shortcuts screens, the add and edit windows, the status texts, the Sync button, and dates and "in 3 days" style times in each language's own form. The AI Tutor, the local AI and voice screens and the Sync window are still in English and will be added in the same way.
+The menus, the Settings page, the Overview, Calendar, To-Do, Grades and Shortcuts screens, the add and edit windows, the status texts, the Sync button, and dates and "in 3 days" style times in each language's own form. The AI Tutor (setup, courses, lessons, quizzes, exams, results, usage counter), the local AI, CLI and voice screens are translated too. Still in English: the Sync window, and texts the desktop program itself supplies (model descriptions, tool install and sign-in text, voice-pack blurbs, error messages from the program).
 
 Some languages have more than one plural form (for example Russian and Arabic). Their files hold extra keys such as `rel.in.few`; `scripts/build-lang.js` accepts them only next to the matching `.other` key.
 
