@@ -44,9 +44,13 @@ pub struct HttpResponse {
     pub text: String,
 }
 
-/// One request, one answer. Err means the relay could not be reached at all.
+/// The relay could not be reached at all (no answer, not even an error answer).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NetworkError;
+
+/// One request, one answer.
 pub trait Http: Send + Sync {
-    fn send(&self, req: HttpRequest) -> Result<HttpResponse, ()>;
+    fn send(&self, req: HttpRequest) -> Result<HttpResponse, NetworkError>;
 }
 
 /// The real network, with rustls. Redirects are not followed (a relay never redirects), and a 4xx/5xx is an answer, not an error.
@@ -62,15 +66,15 @@ impl UreqHttp {
 }
 
 impl Http for UreqHttp {
-    fn send(&self, req: HttpRequest) -> Result<HttpResponse, ()> {
+    fn send(&self, req: HttpRequest) -> Result<HttpResponse, NetworkError> {
         let mut b = ureq::http::Request::builder().method(req.method).uri(&req.url);
         for (k, v) in &req.headers {
             b = b.header(*k, v);
         }
-        let request = b.body(req.body.unwrap_or_default()).map_err(|_| ())?;
-        let mut res = self.agent.run(request).map_err(|_| ())?;
+        let request = b.body(req.body.unwrap_or_default()).map_err(|_| NetworkError)?;
+        let mut res = self.agent.run(request).map_err(|_| NetworkError)?;
         let status = res.status().as_u16();
-        let text = res.body_mut().read_to_string().map_err(|_| ())?;
+        let text = res.body_mut().read_to_string().map_err(|_| NetworkError)?;
         Ok(HttpResponse { status, text })
     }
 }
@@ -183,19 +187,21 @@ mod tests {
     use std::sync::Mutex;
 
     /// Plays the relay: a script of answers, and a log of what was asked.
+    type Seen = (String, String, Vec<(String, String)>, Option<String>);
+    type Answer = Result<(u16, &'static str), ()>;
     struct Fake {
-        answers: Mutex<Vec<Result<(u16, &'static str), ()>>>,
-        seen: Mutex<Vec<(String, String, Vec<(String, String)>, Option<String>)>>,
+        answers: Mutex<Vec<Answer>>,
+        seen: Mutex<Vec<Seen>>,
     }
     impl Fake {
-        fn new(a: Vec<Result<(u16, &'static str), ()>>) -> Arc<Fake> {
+        fn new(a: Vec<Answer>) -> Arc<Fake> {
             Arc::new(Fake { answers: Mutex::new(a), seen: Mutex::new(vec![]) })
         }
     }
     impl Http for Fake {
-        fn send(&self, r: HttpRequest) -> Result<HttpResponse, ()> {
+        fn send(&self, r: HttpRequest) -> Result<HttpResponse, NetworkError> {
             self.seen.lock().unwrap().push((r.method.into(), r.url, r.headers.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(), r.body));
-            self.answers.lock().unwrap().remove(0).map(|(status, t)| HttpResponse { status, text: t.into() })
+            self.answers.lock().unwrap().remove(0).map(|(status, t)| HttpResponse { status, text: t.into() }).map_err(|_| NetworkError)
         }
     }
 

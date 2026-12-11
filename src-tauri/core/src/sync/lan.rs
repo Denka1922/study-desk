@@ -41,8 +41,11 @@ impl Default for LanConfig {
     }
 }
 
+/// Recent failures of one address, and until when it is blocked.
+type Record = (Vec<Instant>, Option<Instant>);
+
 #[derive(Default)]
-struct Fails(Mutex<HashMap<IpAddr, (Vec<Instant>, Option<Instant>)>>);
+struct Fails(Mutex<HashMap<IpAddr, Record>>);
 
 impl Fails {
     fn blocked(&self, ip: IpAddr) -> bool {
