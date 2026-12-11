@@ -11,3 +11,4 @@ keystore.properties
 *.apk
 __pycache__/
 *.pyc
+src-tauri/target/
