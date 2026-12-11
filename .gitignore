@@ -12,3 +12,5 @@ keystore.properties
 __pycache__/
 *.pyc
 src-tauri/target/
+src-tauri/dist/
+src-tauri/gen/

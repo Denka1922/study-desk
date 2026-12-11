@@ -2,7 +2,9 @@
 //! Port of desktop/settings/{storage,files}.js. The page only ever names things by id, never by path.
 
 pub mod files;
+pub mod handlers;
 pub mod meters;
+pub mod service;
 pub mod storage;
 
 /// Only short, fixed messages go back to the page: never a system error text, which can hold a user name or a path.

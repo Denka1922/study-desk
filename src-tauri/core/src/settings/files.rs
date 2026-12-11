@@ -41,14 +41,16 @@ pub struct Facts {
     pub versions: BTreeMap<String, String>,
 }
 
+/// Opens a folder in the system file manager. Returns Err when it could not.
+pub type OpenPath = Box<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sync>;
+
 pub struct Files {
     pub facts: Facts,
     pub program_dir: PathBuf,
     pub data_dir: PathBuf,
     pub ai_dir: PathBuf,
     pub voice_dir: PathBuf,
-    /// Opens a folder in the system file manager. Returns Err when it could not.
-    pub open_path: Box<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sync>,
+    pub open_path: OpenPath,
 }
 
 impl Files {

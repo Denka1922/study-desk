@@ -65,14 +65,16 @@ pub trait Handlers: Send + Sync {
     fn clear_voice_cache(&self) -> Result<(), String>;
 }
 
+/// (free, total) bytes of the disk that holds the given folder; None when it could not be read.
+pub type DiskReader = Box<dyn Fn(&Path) -> Option<(u64, u64)> + Send + Sync>;
+
 pub struct Storage {
     pub ai_dir: PathBuf,
     pub voice_dir: PathBuf,
     pub ai_models: Vec<AiModel>,
     pub voice_packs: Vec<Item>,
     pub listen_packs: Vec<Item>,
-    /// (free, total) of the disk that holds `ai_dir`; None when it could not be read.
-    pub disk: Box<dyn Fn(&Path) -> Option<(u64, u64)> + Send + Sync>,
+    pub disk: DiskReader,
     pub handlers: Box<dyn Handlers>,
 }
 

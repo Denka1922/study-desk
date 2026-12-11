@@ -1,0 +1,48 @@
+name: Tauri check
+
+# Builds and tests the Rust version of Study Desk on every push to the tauri-rust branch (and pull requests to main).
+# The core tests run anywhere; the window shell needs the system web view, so it is compiled on Linux, Windows and Mac.
+
+on:
+  push:
+    branches: [tauri-rust]
+  pull_request:
+    branches: [main]
+    paths: ['src-tauri/**', 'app/**', 'scripts/prepare-tauri.js', '.github/workflows/tauri-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Linux web view libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf
+      - name: Put the page where the shell expects it
+        run: node scripts/prepare-tauri.js
+      - name: Core tests
+        working-directory: src-tauri
+        run: cargo test -p studydesk-core
+      - name: Compile the window shell
+        working-directory: src-tauri
+        run: cargo check --workspace --all-targets
+      - name: Lint
+        working-directory: src-tauri
+        run: cargo clippy --workspace --all-targets -- -D warnings
