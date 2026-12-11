@@ -5,5 +5,7 @@ pub mod catalog;
 pub mod download;
 pub mod hardware;
 pub mod levels;
+pub mod local_http;
+pub mod localchat;
 pub mod picker;
 pub mod usage;
