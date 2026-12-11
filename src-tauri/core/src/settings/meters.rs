@@ -78,7 +78,7 @@ fn engine_tail(s: &str) -> Option<(&str, f64)> {
 }
 
 /// Run a command with a time limit and a size limit on its output. None on any failure.
-fn run(cmd: &str, args: &[&str]) -> Option<String> {
+pub(crate) fn run(cmd: &str, args: &[&str]) -> Option<String> {
     let mut c = Command::new(cmd);
     c.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
