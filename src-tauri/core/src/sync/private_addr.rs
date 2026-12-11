@@ -43,3 +43,39 @@ mod tests {
         }
     }
 }
+
+/// The PC's addresses worth showing the phone: private IPv4 only, no loopback and no link-local, best first
+/// (home Wi-Fi 192.168.x, then 10.x, then the rest). Port of listAddresses in desktop/sync/service.js.
+pub fn rank_addresses(ips: impl IntoIterator<Item = Ipv4Addr>) -> Vec<String> {
+    let mut out: Vec<Ipv4Addr> = Vec::new();
+    for ip in ips {
+        let [p, q, ..] = ip.octets();
+        if p == 127 || (p == 169 && q == 254) || !v4_private(ip) || out.contains(&ip) {
+            continue;
+        }
+        out.push(ip);
+    }
+    let rank = |ip: &Ipv4Addr| match ip.octets()[0] {
+        192 => 0,
+        10 => 1,
+        _ => 2,
+    };
+    out.sort_by_key(rank); // stable: equal ranks keep the order they were found in
+    out.into_iter().map(|ip| ip.to_string()).collect()
+}
+
+#[cfg(test)]
+mod rank_tests {
+    use super::*;
+
+    fn ips(v: &[&str]) -> Vec<Ipv4Addr> {
+        v.iter().map(|s| s.parse().unwrap()).collect()
+    }
+
+    #[test]
+    fn best_first_without_loopback_link_local_public_or_duplicates() {
+        let got = rank_addresses(ips(&["172.20.0.5", "10.0.0.7", "127.0.0.1", "169.254.1.1", "8.8.8.8", "192.168.1.20", "10.0.0.7", "172.16.9.9", "192.168.0.4"]));
+        assert_eq!(got, ["192.168.1.20", "192.168.0.4", "10.0.0.7", "172.20.0.5", "172.16.9.9"]);
+        assert!(rank_addresses(ips(&["127.0.0.1", "8.8.8.8"])).is_empty());
+    }
+}

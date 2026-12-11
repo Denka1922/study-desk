@@ -175,6 +175,28 @@ fn respond(mut s: TcpStream, status: u16, body: &str) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Reads and throws away what the client already sent, briefly. If a server closes a connection that still has unread
+/// data, the system answers with a reset that can wipe out the reply, and the phone would see "connection lost"
+/// instead of 404/429/413.
+fn drain(s: &mut TcpStream) {
+    let end = Instant::now() + Duration::from_secs(1);
+    let mut buf = [0u8; 8192];
+    let mut total = 0usize;
+    let _ = s.set_read_timeout(Some(Duration::from_millis(100)));
+    while total < 512 * 1024 && Instant::now() < end {
+        match s.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => total += n,
+        }
+    }
+}
+
+/// An early "no": the request may not have been read to the end.
+fn reject(mut s: TcpStream, status: u16) {
+    drain(&mut s);
+    let _ = respond(s, status, "");
+}
+
 struct Head {
     method: String,
     path: String,
@@ -241,34 +263,27 @@ fn handle(sh: &Shared, mut stream: TcpStream) {
     let Ok(peer) = stream.peer_addr() else { return };
     let ip = peer.ip();
     if !is_private_ip(ip) {
-        let _ = respond(stream, 403, "");
-        return;
+        return reject(stream, 403);
     }
     if sh.fails.blocked(ip) {
-        let _ = respond(stream, 429, "");
-        return;
+        return reject(stream, 429);
     }
     let started = Instant::now();
     let Some((head_text, rest)) = read_head(&mut stream, started + HEADERS_TIMEOUT) else {
-        let _ = respond(stream, 400, "");
-        return;
+        return reject(stream, 400);
     };
     let Some(head) = parse_head(&head_text) else {
-        let _ = respond(stream, 400, "");
-        return;
+        return reject(stream, 400);
     };
     if head.method != "POST" || head.path != "/v1/x" {
-        let _ = respond(stream, 404, "");
-        return;
+        return reject(stream, 404);
     }
     let len = head.content_length.unwrap_or(0);
     if len > MAX_BODY {
-        let _ = respond(stream, 413, "");
-        return;
+        return reject(stream, 413);
     }
     if head.chunked && head.content_length.is_none() {
-        let _ = respond(stream, 400, ""); // the phone sends a length; chunked bodies are not accepted
-        return;
+        return reject(stream, 400); // the phone sends a length; chunked bodies are not accepted
     }
     let Some(body) = read_body(&mut stream, rest, len, started + REQUEST_TIMEOUT) else {
         let _ = respond(stream, 400, "");
