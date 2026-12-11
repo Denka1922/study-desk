@@ -1,0 +1,385 @@
+{
+  "schema": 1,
+  "_note": "sizeBytes and sha256 come from the Hugging Face file record at the pinned commit (the url names that commit). The download is checked against sha256 before use. Run the 'Verify AI catalog' workflow before a release and whenever this file changes. listOnly models are shown as too big for normal PCs and can never be downloaded.",
+  "engine": {
+    "tag": "b12360",
+    "assets": {
+      "win-x64-cpu": {
+        "file": "llama-b12360-bin-win-cpu-x64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12360/llama-b12360-bin-win-cpu-x64.zip",
+        "sha256": "eae1726047e0eaa707b1302929d196c999b96c2f243b21aea6e93bcebacc4e17",
+        "sizeBytes": 25097627,
+        "format": "zip",
+        "serverPath": "llama-server.exe"
+      },
+      "win-x64-vulkan": {
+        "file": "llama-b12360-bin-win-vulkan-x64.zip",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12360/llama-b12360-bin-win-vulkan-x64.zip",
+        "sha256": "42a6f9df608b99c1c83fcaf77284a516e3f167b32a4690f4e4e364c377547055",
+        "sizeBytes": 38090978,
+        "format": "zip",
+        "serverPath": "llama-server.exe"
+      },
+      "mac-arm64": {
+        "file": "llama-b12360-bin-macos-arm64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12360/llama-b12360-bin-macos-arm64.tar.gz",
+        "sha256": "e815561e9621c606388d4538101d56fcf317cdec6ce8f2bbd1bf14f0df29925e",
+        "sizeBytes": 16908185,
+        "format": "tar.gz",
+        "serverPath": "llama-b12360/llama-server"
+      },
+      "mac-x64": {
+        "file": "llama-b12360-bin-macos-x64.tar.gz",
+        "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12360/llama-b12360-bin-macos-x64.tar.gz",
+        "sha256": "ed329ff7f4048dbfbc401909926a6c6f49114fc7cb7860ed9c7976fadcc11a34",
+        "sizeBytes": 12661476,
+        "format": "tar.gz",
+        "serverPath": "llama-b12360/llama-server"
+      }
+    }
+  },
+  "models": [
+    {
+      "id": "nemotron-3-nano-4b",
+      "name": "NVIDIA Nemotron 3 Nano 4B",
+      "family": "nemotron",
+      "params": "4B",
+      "file": "NVIDIA-Nemotron3-Nano-4B-Q4_K_M.gguf",
+      "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF/resolve/18d83da545bdfde657afff71123d7ffc8965edfa/NVIDIA-Nemotron3-Nano-4B-Q4_K_M.gguf",
+      "sha256": "be5d9a656a51922f24f1f09a759cebb694e1f5d9728bf0ef9f8c972c5a0b5ef2",
+      "sizeBytes": 2837072864,
+      "minRamBytes": 4000000000,
+      "recRamBytes": 8000000000,
+      "kvBytesPerToken": 32768,
+      "license": {
+        "name": "NVIDIA Nemotron Open Model License",
+        "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF"
+      },
+      "tier": 2,
+      "line": "Fast and small. Best in English; other languages are weak.",
+      "languages": {
+        "strong": [
+          "English"
+        ],
+        "fair": []
+      },
+      "enabled": true
+    },
+    {
+      "id": "nemotron-nano-9b-v2",
+      "name": "NVIDIA Nemotron Nano 9B v2",
+      "family": "nemotron",
+      "params": "9B",
+      "file": "nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_K_M.gguf",
+      "url": "https://huggingface.co/bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF/resolve/a1dd2f935b67588e0e68c2fe29c1e8737499da92/nvidia_NVIDIA-Nemotron-Nano-9B-v2-Q4_K_M.gguf",
+      "sha256": "be84528231457f766a35612386e2638d9af10beb10a9d8d23f0cc73c20818da7",
+      "sizeBytes": 6525629280,
+      "minRamBytes": 10000000000,
+      "recRamBytes": 16000000000,
+      "kvBytesPerToken": 65536,
+      "license": {
+        "name": "NVIDIA Open Model License",
+        "url": "https://huggingface.co/bartowski/nvidia_NVIDIA-Nemotron-Nano-9B-v2-GGUF"
+      },
+      "tier": 3,
+      "line": "Clearer explanations. Best in English; some European languages are fair.",
+      "languages": {
+        "strong": [
+          "English"
+        ],
+        "fair": [
+          "German",
+          "Spanish",
+          "French",
+          "Italian"
+        ]
+      },
+      "enabled": true
+    },
+    {
+      "id": "qwen3-4b",
+      "name": "Qwen3 4B",
+      "family": "qwen",
+      "params": "4B",
+      "file": "Qwen_Qwen3-4B-Q4_K_M.gguf",
+      "url": "https://huggingface.co/bartowski/Qwen_Qwen3-4B-GGUF/resolve/a8512ea1cb744e4e9537847a993f49229b77d1ce/Qwen_Qwen3-4B-Q4_K_M.gguf",
+      "sha256": "fbe1d5edd4ce802ae3ae7c7e4ab7d09789d697fdac1fc7929f8df4ca3c41bae3",
+      "sizeBytes": 2497280960,
+      "minRamBytes": 5000000000,
+      "recRamBytes": 8000000000,
+      "kvBytesPerToken": 147456,
+      "license": {
+        "name": "Apache-2.0",
+        "url": "https://huggingface.co/Qwen/Qwen3-4B"
+      },
+      "tier": 2,
+      "line": "Small and strong in many languages, including Turkish.",
+      "languages": {
+        "strong": [
+          "English",
+          "Turkish",
+          "Spanish",
+          "French",
+          "German",
+          "Portuguese",
+          "Italian",
+          "Russian",
+          "Arabic"
+        ],
+        "fair": []
+      },
+      "enabled": true
+    },
+    {
+      "id": "glm-4.7-flash",
+      "name": "GLM-4.7-Flash",
+      "family": "glm",
+      "params": "30B (about 3B active)",
+      "file": "zai-org_GLM-4.7-Flash-Q4_K_M.gguf",
+      "url": "https://huggingface.co/bartowski/zai-org_GLM-4.7-Flash-GGUF/resolve/464d07505b441959737cd04d900f047469614c8d/zai-org_GLM-4.7-Flash-Q4_K_M.gguf",
+      "sha256": "42c0c1a30fe2f30097ffedd554a94c2d6abc5f95b8a35ce99cd523f78ef6711b",
+      "sizeBytes": 18474983296,
+      "minRamBytes": 24000000000,
+      "recRamBytes": 32000000000,
+      "kvBytesPerToken": 80000,
+      "license": {
+        "name": "MIT",
+        "url": "https://huggingface.co/bartowski/zai-org_GLM-4.7-Flash-GGUF"
+      },
+      "tier": 4,
+      "line": "Very strong 30B model from Z.ai. Needs a device with 32 GB of memory. Best in English and Chinese.",
+      "languages": {
+        "strong": [
+          "English"
+        ],
+        "fair": [
+          "Turkish",
+          "Spanish",
+          "French",
+          "German",
+          "Portuguese",
+          "Italian",
+          "Russian",
+          "Arabic"
+        ]
+      },
+      "enabled": true
+    },
+    {
+      "id": "nemotron-3.5-bolt-e4b",
+      "name": "NVIDIA Nemotron 3.5 Bolt E4B",
+      "family": "nemotron",
+      "params": "8B (4B working)",
+      "file": "Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf",
+      "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB/resolve/1db54d5b12533ff1bcaa8e42cf4c667988a1f1be/Nemotron-3.5-Bolt-E4B-Q4_K_M.gguf",
+      "sha256": "c8af2b8aea10a690a1d9491db744a9446660173cb38fc489612b556615a69612",
+      "sizeBytes": 6180446208,
+      "minRamBytes": 8000000000,
+      "recRamBytes": 16000000000,
+      "kvBytesPerToken": 65536,
+      "license": {
+        "name": "OpenMDW-1.1",
+        "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB"
+      },
+      "tier": 3,
+      "line": "NVIDIA's new small model for ordinary PCs. Best in English.",
+      "languages": {
+        "strong": [
+          "English"
+        ],
+        "fair": []
+      },
+      "enabled": true
+    },
+    {
+      "id": "nemotron-3-nano-30b-a3b",
+      "name": "NVIDIA Nemotron 3 Nano 30B",
+      "family": "nemotron",
+      "params": "30B (about 3B working)",
+      "file": "nvidia_Nemotron-3-Nano-30B-A3B-IQ4_XS.gguf",
+      "url": "https://huggingface.co/bartowski/nvidia_Nemotron-3-Nano-30B-A3B-GGUF/resolve/1fc64d5b160654ec892df2708aa893b0e96e6491/nvidia_Nemotron-3-Nano-30B-A3B-IQ4_XS.gguf",
+      "sha256": "d9d2831dd72e9ee1f2b960ed7b00a266aee4dcce665c584f8689f962cce5b3f3",
+      "sizeBytes": 18134188256,
+      "minRamBytes": 24000000000,
+      "recRamBytes": 32000000000,
+      "kvBytesPerToken": 49152,
+      "license": {
+        "name": "NVIDIA Open Model License",
+        "url": "https://huggingface.co/bartowski/nvidia_Nemotron-3-Nano-30B-A3B-GGUF"
+      },
+      "tier": 4,
+      "line": "Big and quick for its size. Needs a device with 32 GB of memory.",
+      "languages": {
+        "strong": [
+          "English"
+        ],
+        "fair": [
+          "German",
+          "Spanish",
+          "French",
+          "Italian"
+        ]
+      },
+      "enabled": true
+    },
+    {
+      "id": "nemotron-3.5-lightning-30b-a3b",
+      "name": "NVIDIA Nemotron 3.5 Lightning 30B",
+      "family": "nemotron",
+      "params": "30B (about 3B working)",
+      "file": "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q4_0.gguf",
+      "url": "https://huggingface.co/ggml-org/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF/resolve/ba87e1d2152af029eb0e392b155c72c0dd92aa5b/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-Q4_0.gguf",
+      "sha256": "61f87e75974e4b535dcdf9aad056541a9514f1dfa4538b463b081d19b7a00e3c",
+      "sizeBytes": 18898091584,
+      "minRamBytes": 24000000000,
+      "recRamBytes": 32000000000,
+      "kvBytesPerToken": 49152,
+      "license": {
+        "name": "OpenMDW-1.1",
+        "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16"
+      },
+      "tier": 5,
+      "line": "NVIDIA's newest fast model. Very strong, but needs a device with 32 GB of memory.",
+      "languages": {
+        "strong": [
+          "English"
+        ],
+        "fair": [
+          "German",
+          "Spanish",
+          "French",
+          "Italian"
+        ]
+      },
+      "enabled": true
+    },
+    {
+      "id": "glm-4-9b-0414",
+      "name": "GLM-4 9B",
+      "family": "glm",
+      "params": "9B",
+      "file": "THUDM_GLM-4-9B-0414-Q4_K_M.gguf",
+      "url": "https://huggingface.co/bartowski/THUDM_GLM-4-9B-0414-GGUF/resolve/211924cd949e153b1017ed635e5b127d0b594e6f/THUDM_GLM-4-9B-0414-Q4_K_M.gguf",
+      "sha256": "2b95f0b88eca423bfb874c4f8e7b9574ec76acab2befd272076e8a8dce31216a",
+      "sizeBytes": 6166574464,
+      "minRamBytes": 10000000000,
+      "recRamBytes": 16000000000,
+      "kvBytesPerToken": 65536,
+      "license": {
+        "name": "MIT",
+        "url": "https://huggingface.co/bartowski/THUDM_GLM-4-9B-0414-GGUF"
+      },
+      "tier": 3,
+      "line": "A clear, careful teacher for 16 GB devices. Best in English and Chinese.",
+      "languages": {
+        "strong": [
+          "English"
+        ],
+        "fair": [
+          "Turkish",
+          "Spanish",
+          "French",
+          "German"
+        ]
+      },
+      "enabled": true
+    },
+    {
+      "id": "qwen3-8b",
+      "name": "Qwen3 8B",
+      "family": "qwen",
+      "params": "8B",
+      "file": "Qwen_Qwen3-8B-Q4_K_M.gguf",
+      "url": "https://huggingface.co/bartowski/Qwen_Qwen3-8B-GGUF/resolve/0b69f75b7472688e6808490aa2b85efdb81b5ce7/Qwen_Qwen3-8B-Q4_K_M.gguf",
+      "sha256": "54fffa050078e984116639c83dfb64b5aa6d4cd474e018b076777c632bbccccd",
+      "sizeBytes": 5027784224,
+      "minRamBytes": 8000000000,
+      "recRamBytes": 16000000000,
+      "kvBytesPerToken": 147456,
+      "license": {
+        "name": "Apache-2.0",
+        "url": "https://huggingface.co/Qwen/Qwen3-8B"
+      },
+      "tier": 4,
+      "line": "Strong in many languages, including Turkish. Good for 16 GB devices.",
+      "languages": {
+        "strong": [
+          "English",
+          "Turkish",
+          "Spanish",
+          "French",
+          "German",
+          "Portuguese",
+          "Italian",
+          "Russian",
+          "Arabic"
+        ],
+        "fair": []
+      },
+      "enabled": true
+    },
+    {
+      "id": "nemotron-3-super-120b-a12b",
+      "name": "NVIDIA Nemotron 3 Super 120B",
+      "family": "nemotron",
+      "params": "120B (about 12B working)",
+      "listOnly": true,
+      "enabled": false,
+      "license": {
+        "name": "NVIDIA Nemotron Open Model License",
+        "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-BF16"
+      },
+      "tier": 6,
+      "line": "Very strong, but made for datacenter graphics cards.",
+      "needs": "Needs about 70 GB of fast memory even when shrunk, or several datacenter graphics cards. A normal device cannot run it.",
+      "languages": {
+        "strong": [
+          "English"
+        ],
+        "fair": []
+      }
+    },
+    {
+      "id": "nemotron-3.5-super-vl-120b-a12b",
+      "name": "NVIDIA Nemotron 3.5 Super VL 120B",
+      "family": "nemotron",
+      "params": "120B (about 12B working)",
+      "listOnly": true,
+      "enabled": false,
+      "license": {
+        "name": "OpenMDW-1.1",
+        "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-BF16"
+      },
+      "tier": 6,
+      "line": "Newest Super model, reads pictures too. Made for datacenter graphics cards.",
+      "needs": "Needs several datacenter graphics cards (for example 4 H100). A normal device cannot run it.",
+      "languages": {
+        "strong": [
+          "English"
+        ],
+        "fair": []
+      }
+    },
+    {
+      "id": "nemotron-3-ultra-550b-a55b",
+      "name": "NVIDIA Nemotron 3 Ultra 550B",
+      "family": "nemotron",
+      "params": "550B (about 55B working)",
+      "listOnly": true,
+      "enabled": false,
+      "license": {
+        "name": "OpenMDW-1.1",
+        "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B"
+      },
+      "tier": 6,
+      "line": "NVIDIA's biggest model. It runs in datacenters only.",
+      "needs": "Needs at least 8 datacenter graphics cards (B200 class or H200). No PC or Mac can run it.",
+      "languages": {
+        "strong": [
+          "English"
+        ],
+        "fair": []
+      }
+    }
+  ]
+}
