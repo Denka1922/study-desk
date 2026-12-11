@@ -21,6 +21,8 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 serde_json = "1"
+if-addrs = "0.13"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 studydesk-core = { path = "core" }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]

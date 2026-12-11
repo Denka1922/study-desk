@@ -1,18 +1,28 @@
 //! Study Desk window shell (Tauri). It shows app/index.html and nothing else, and forwards the page's calls to the
 //! tested logic in `studydesk-core`. Anything that can be decided without a window lives in the core crate.
 
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::collections::BTreeMap;
+use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 use studydesk_core::links::{external_target, link_action, LinkAction};
 use studydesk_core::settings::files::Facts;
 use studydesk_core::settings::service::{build, Service};
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use studydesk_core::sync::api::SyncApi;
+use studydesk_core::sync::lan::{LanConfig, LanServer};
+use studydesk_core::sync::page::PageBridge;
+use studydesk_core::sync::private_addr::rank_addresses;
+use studydesk_core::sync::relay::{Relay, RelayClient, UreqHttp};
+use studydesk_core::sync::service::{Deps, SyncService, Timing};
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
 /// The page's own address: `tauri://localhost/` on Mac and Linux, `http://tauri.localhost/` on Windows and Android.
 const APP_URLS: [&str; 2] = ["tauri://localhost/", "http://tauri.localhost/"];
+const SYNC_REQUEST_EVENT: &str = "study-desk:sync:request";
+const SYNC_STATUS_EVENT: &str = "study-desk:sync:status:event";
 
 fn is_app_page(url: &str) -> bool {
     APP_URLS.iter().any(|a| link_action(url, a) == LinkAction::Allow)
@@ -24,7 +34,16 @@ async fn settings_call(state: tauri::State<'_, Arc<Service>>, name: String, arg:
     let service = Arc::clone(state.inner());
     tauri::async_runtime::spawn_blocking(move || service.call(&name, &arg.unwrap_or(Value::Null)))
         .await
-        .unwrap_or_else(|_| Err(serde_json::json!({ "kind": "bad", "message": "Settings could not read that. Try again." })))
+        .unwrap_or_else(|_| Err(json!({ "kind": "bad", "message": "Settings could not read that. Try again." })))
+}
+
+/// Sync calls from the page. Starting, stopping and forgetting touch the network and sockets, so they run off the main thread.
+#[tauri::command]
+async fn sync_call(state: tauri::State<'_, Arc<SyncApi>>, name: String, arg: Option<Value>) -> Result<Value, Value> {
+    let api = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || api.call(&name, &arg.unwrap_or(Value::Null)))
+        .await
+        .unwrap_or_else(|_| Err(json!({ "message": "Sync did not work." })))
 }
 
 /// https links from the page open in the user's browser. Anything else is refused.
@@ -59,6 +78,41 @@ fn facts(app: &tauri::App) -> Facts {
     }
 }
 
+fn local_addresses() -> Vec<String> {
+    let ips = if_addrs::get_if_addrs().unwrap_or_default().into_iter().filter(|i| !i.is_loopback()).filter_map(|i| match i.ip() {
+        IpAddr::V4(v4) => Some(v4),
+        IpAddr::V6(_) => None,
+    });
+    rank_addresses(ips.collect::<Vec<Ipv4Addr>>())
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+fn hhmm(ms: u64) -> String {
+    chrono::DateTime::from_timestamp_millis(ms as i64).map(|d| d.with_timezone(&chrono::Local).format("%H:%M").to_string()).unwrap_or_default()
+}
+
+/// Sync with the phone: the door stays closed until the user pairs a device in the app.
+fn build_sync(app: &tauri::AppHandle) -> Arc<SyncApi> {
+    let (to_page, to_status) = (app.clone(), app.clone());
+    let page = Arc::new(PageBridge::new(Box::new(move |v| to_page.emit_to("main", SYNC_REQUEST_EVENT, v).is_ok())));
+    let deps = Deps {
+        page: page.clone(),
+        emit: Arc::new(move |v| {
+            let _ = to_status.emit_to("main", SYNC_STATUS_EVENT, v);
+        }),
+        make_lan: Arc::new(|get_keys, on_message| LanServer::start(LanConfig::default(), get_keys, on_message)),
+        make_relay: Arc::new(|url, keys| Ok(Arc::new(RelayClient::new(url, keys, Arc::new(UreqHttp::new(Duration::from_secs(15))))?) as Arc<dyn Relay>)),
+        addresses: Arc::new(local_addresses),
+        now_ms: Arc::new(now_ms),
+        hhmm: Arc::new(hhmm),
+        timing: Timing::default(),
+    };
+    Arc::new(SyncApi { service: SyncService::new(deps), page })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default();
@@ -75,12 +129,13 @@ pub fn run() {
     }
     builder
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![settings_call, open_external])
+        .invoke_handler(tauri::generate_handler![settings_call, sync_call, open_external])
         .setup(|app| {
             let program_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default();
             let opener = app.handle().clone();
             let service = build(data_dir(app), program_dir, facts(app), String::new, move |p| opener.opener().open_path(p.to_string_lossy(), None::<&str>).map_err(|e| e.to_string()));
             app.manage(Arc::new(service));
+            app.manage(build_sync(app.handle()));
 
             let handle = app.handle().clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -101,6 +156,14 @@ pub fn run() {
                 .build()?;
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("Study Desk could not start");
+        .build(tauri::generate_context!())
+        .expect("Study Desk could not start")
+        .run(|app, event| {
+            // closing the program closes the Wi-Fi door and ends any waiting
+            if let tauri::RunEvent::Exit = event {
+                if let Some(sync) = app.try_state::<Arc<SyncApi>>() {
+                    sync.shutdown();
+                }
+            }
+        });
 }
