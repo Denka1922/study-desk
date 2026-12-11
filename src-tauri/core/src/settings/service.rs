@@ -138,6 +138,10 @@ pub fn disk_space(dir: &std::path::Path) -> Option<(u64, u64)> {
     while !d.exists() {
         d = d.parent()?;
     }
+    // On Windows canonicalize() gives `\\?\C:\...`, which never matches a disk's mount point `C:\`.
+    #[cfg(windows)]
+    let d = std::path::absolute(d).ok()?;
+    #[cfg(not(windows))]
     let d = d.canonicalize().ok()?;
     let disks = sysinfo::Disks::new_with_refreshed_list().ok()?;
     disks.iter().filter(|x| d.starts_with(x.mount_point())).max_by_key(|x| x.mount_point().as_os_str().len()).map(|x| (x.available_space(), x.total_space()))
