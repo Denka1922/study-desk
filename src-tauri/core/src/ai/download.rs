@@ -51,9 +51,13 @@ pub struct Reply {
     pub body: Box<dyn Read + Send>,
 }
 
-/// One GET, redirects not followed (the downloader checks every hop itself). `Err` means no answer at all.
+/// The request got no answer at all (not even an error answer).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoAnswer;
+
+/// One GET, redirects not followed (the downloader checks every hop itself).
 pub trait Fetch: Send + Sync {
-    fn get(&self, url: &str, range_from: Option<u64>) -> Result<Reply, ()>;
+    fn get(&self, url: &str, range_from: Option<u64>) -> Result<Reply, NoAnswer>;
 }
 
 pub struct UreqFetch {
@@ -80,12 +84,12 @@ impl UreqFetch {
 }
 
 impl Fetch for UreqFetch {
-    fn get(&self, url: &str, range_from: Option<u64>) -> Result<Reply, ()> {
+    fn get(&self, url: &str, range_from: Option<u64>) -> Result<Reply, NoAnswer> {
         let mut req = self.agent.get(url);
         if let Some(from) = range_from {
             req = req.header("range", format!("bytes={from}-"));
         }
-        let res = req.call().map_err(|_| ())?;
+        let res = req.call().map_err(|_| NoAnswer)?;
         let status = res.status().as_u16();
         let header = |name: &str| res.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
         let location = header("location");
@@ -127,7 +131,7 @@ fn open(d: &Deps, start: &str, range_from: Option<u64>) -> Result<Reply, Downloa
         }
         let res = match d.fetch.get(&url, range_from) {
             Ok(r) => r,
-            Err(()) => return Err(DownloadError::new(if cancelled(d) { Code::Cancelled } else { Code::Network })),
+            Err(NoAnswer) => return Err(DownloadError::new(if cancelled(d) { Code::Cancelled } else { Code::Network })),
         };
         if [301, 302, 303, 307, 308].contains(&res.status) {
             let Some(loc) = res.location else {
@@ -255,7 +259,7 @@ mod tests {
     }
 
     impl Fetch for Fake {
-        fn get(&self, url: &str, range_from: Option<u64>) -> Result<Reply, ()> {
+        fn get(&self, url: &str, range_from: Option<u64>) -> Result<Reply, NoAnswer> {
             self.asked.lock().unwrap().push((url.to_string(), range_from));
             if let Some((_, to)) = self.redirects.iter().find(|(from, _)| from == url) {
                 return Ok(Reply { status: 302, location: Some(to.clone()), content_length: None, body: Box::new(Cursor::new(vec![])) });
@@ -288,7 +292,6 @@ mod tests {
         let deps = Deps { fetch: fake, allowed: &allowed, free_bytes: &free_fn, cancel: &run.cancel, on_progress: &on };
         let sum = sha(file);
         let r = download_verified(&deps, &Request { url: "https://huggingface.co/m/file.gguf", dest, sha256: &sum, size_bytes: file.len() as u64 });
-        drop(deps);
         (r, run)
     }
 
@@ -324,7 +327,7 @@ mod tests {
         r.unwrap();
         assert_eq!(fs::read(&dest).unwrap(), file);
         assert_eq!(fake.asked.lock().unwrap()[0].1, Some(70_000));
-        assert_eq!(run.progress.lock().unwrap().first().unwrap().0 > 70_000, true);
+        assert!(run.progress.lock().unwrap().first().unwrap().0 > 70_000);
     }
 
     #[test]

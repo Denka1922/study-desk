@@ -9,3 +9,5 @@ pub mod local_http;
 pub mod localchat;
 pub mod picker;
 pub mod usage;
+pub mod engine;
+pub mod error;
