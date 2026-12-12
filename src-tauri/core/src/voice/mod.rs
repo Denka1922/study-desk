@@ -8,6 +8,7 @@ pub mod ears;
 pub mod error;
 pub mod host;
 pub mod install;
+pub mod service;
 pub mod proto;
 pub mod sherpa;
 pub mod studio;
