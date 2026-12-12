@@ -67,9 +67,16 @@ fn parse(buf: &[u8], eof: bool) -> Option<Result<(u16, Vec<u8>), ()>> {
 }
 
 pub fn request(port: u16, method: &str, path: &str, headers: &[(&str, String)], body: Option<&[u8]>, cancel: &AtomicBool, timeout: Duration) -> Result<(u16, Vec<u8>), Fail> {
+    request_with_connect(port, method, path, headers, body, cancel, timeout, Duration::from_secs(5))
+}
+
+/// Same, with its own limit for making the connection. A program on this device accepts at once, but on Windows a connection
+/// to a port nobody listens on is refused only after about two seconds, so a quick "is anybody there?" check sets a short one.
+#[allow(clippy::too_many_arguments)]
+pub fn request_with_connect(port: u16, method: &str, path: &str, headers: &[(&str, String)], body: Option<&[u8]>, cancel: &AtomicBool, timeout: Duration, connect: Duration) -> Result<(u16, Vec<u8>), Fail> {
     let deadline = Instant::now() + timeout;
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(5)).map_err(|_| Fail::Network)?;
+    let mut s = TcpStream::connect_timeout(&addr, connect).map_err(|_| Fail::Network)?;
     let _ = s.set_read_timeout(Some(TICK));
     let _ = s.set_write_timeout(Some(Duration::from_secs(30)));
     let mut head = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");

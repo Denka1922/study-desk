@@ -248,13 +248,36 @@ fn the_real_tar_unpacks_and_refuses_unsafe_archives() {
     assert!(std::process::Command::new("tar").args(["-cjf"]).arg(&bz).arg("-C").arg(&src).arg("package").status().unwrap().success());
     extract_tarball(&bz, &d.path().join("out2")).unwrap();
     assert!(d.path().join("out2/package/a.txt").exists());
-    // an archive with a path that climbs out of the folder
+    // an archive with a path that climbs out of the folder (a minimal tar written by hand, so any tar program reads it)
     let evil = d.path().join("evil.tar");
-    assert!(std::process::Command::new("tar").args(["-cf"]).arg(&evil).arg("-C").arg(d.path().join("src/package")).arg("--transform=s,a.txt,../escape.txt,").arg("a.txt").status().unwrap().success());
+    fs::write(&evil, tar_with("../escape.txt", b"gotcha")).unwrap();
     let e = extract_tarball(&evil, &d.path().join("out3")).unwrap_err();
     assert!(e.message.contains("unsafe file name"), "{e:?}");
     assert!(!d.path().join("escape.txt").exists());
     // not an archive at all
     fs::write(d.path().join("junk.tgz"), "nope").unwrap();
     assert!(extract_tarball(&d.path().join("junk.tgz"), &d.path().join("out4")).unwrap_err().message.contains("could not be opened"));
+}
+
+/// One-file ustar archive with the given member name.
+#[cfg(unix)]
+fn tar_with(name: &str, body: &[u8]) -> Vec<u8> {
+    let mut h = [0u8; 512];
+    h[..name.len()].copy_from_slice(name.as_bytes());
+    h[100..108].copy_from_slice(b"0000644\0");
+    h[108..116].copy_from_slice(b"0000000\0");
+    h[116..124].copy_from_slice(b"0000000\0");
+    h[124..136].copy_from_slice(format!("{:011o}\0", body.len()).as_bytes());
+    h[136..148].copy_from_slice(b"00000000000\0");
+    h[148..156].copy_from_slice(b"        ");
+    h[156] = b'0';
+    h[257..263].copy_from_slice(b"ustar\0");
+    h[263..265].copy_from_slice(b"00");
+    let sum: u32 = h.iter().map(|b| *b as u32).sum();
+    h[148..156].copy_from_slice(format!("{sum:06o}\0 ").as_bytes());
+    let mut out = h.to_vec();
+    out.extend_from_slice(body);
+    out.resize(512 + body.len().div_ceil(512) * 512, 0);
+    out.extend_from_slice(&[0u8; 1024]);
+    out
 }

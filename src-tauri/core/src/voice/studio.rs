@@ -2,13 +2,15 @@
 //! themselves. Study Desk never bundles or downloads it; it only talks to it on this device, over localhost.
 
 use super::error::VoiceError;
-use crate::ai::local_http::{request, Fail};
+use crate::ai::local_http::{request, request_with_connect, Fail};
 use serde_json::Value;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 pub const PORT: u16 = 3900;
 const FIND_TIMEOUT: Duration = Duration::from_millis(1500);
+/// Long enough for a program on this device to accept, short enough that "nobody is there" is quick even on Windows.
+const FIND_CONNECT: Duration = Duration::from_millis(300);
 const SPEAK_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 const MAX_WAV: usize = 60 * 1024 * 1024;
 
@@ -78,7 +80,7 @@ impl Studio {
 
     fn get_json(&self, path: &str) -> Option<Value> {
         let never = AtomicBool::new(false);
-        let (status, body) = request(self.port, "GET", path, &[], None, &never, FIND_TIMEOUT).ok()?;
+        let (status, body) = request_with_connect(self.port, "GET", path, &[], None, &never, FIND_TIMEOUT, FIND_CONNECT).ok()?;
         if status != 200 {
             return None;
         }

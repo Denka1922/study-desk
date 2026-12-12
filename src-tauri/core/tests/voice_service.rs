@@ -146,7 +146,7 @@ fn install_reports_progress_and_the_voice_then_speaks_and_is_remembered() {
 
 #[test]
 fn a_second_install_waits_its_turn_and_cancel_stops_the_running_one() {
-    let r = rig_with(Catalog::shipped(), 600);
+    let r = rig_with(Catalog::shipped(), 1500);
     let svc = r.svc.clone();
     let t = std::thread::spawn(move || svc.install("kokoro-en"));
     std::thread::sleep(Duration::from_millis(200));
