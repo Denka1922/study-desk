@@ -25,7 +25,7 @@ The page `app/index.html` stays exactly as it is; Rust only supplies what the pa
 | Safe links | `desktop/security.js` | `core/src/links.rs` | Done and wired. |
 | Catalog readers | `desktop/ai/catalog.js`, `voice/catalog.js` | `core/src/catalog.rs` | Readers done. The download validators come with the AI part. |
 | Sync: Wi-Fi door, relay client, service | `desktop/sync/*` | `core/src/sync/*`, `src/lib.rs`, `src/bridge.js` | Done in code and tested with real sockets. The window side (events, `postMessage` under the page CSP) is not yet run in a real window. |
-| AI Tutor: hardware, levels, picker, download, engine, local chat, CLI | `desktop/ai/*` | not yet | Next. |
+| AI Tutor: hardware, levels, picker, download, engine, local chat, CLI | `desktop/ai/*` | `core/src/ai/*`, `src/lib.rs`, `src/bridge.js` | Done in code. Tested with a stand-in engine program, real sockets and real child processes. The real llama.cpp engine and the window side are not yet run. |
 | Voice: packs, speaking, listening | `desktop/voice/*` | not yet | Last (largest). |
 | Android | `mobile/` (Capacitor) | not yet | Needs the Android SDK/NDK on the build machine (`tauri android init`). |
 

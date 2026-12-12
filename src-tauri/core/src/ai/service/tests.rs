@@ -447,3 +447,23 @@ fn detection_is_passed_through() {
     let r = rig();
     assert_eq!(r.svc.cli_detect(), json!([]));
 }
+
+#[test]
+fn settings_removals_go_through_the_ai_service() {
+    use crate::settings::storage::Handlers;
+    let r = rig();
+    r.install_small("medium");
+    r.svc.start(SMALL, "medium").unwrap();
+    let h = AiHandlers {
+        files: crate::settings::handlers::DirHandlers { ai_dir: r.dir.path().to_path_buf(), voice_dir: r.dir.path().join("vd"), ai_models: vec![] },
+        ai: r.svc.clone(),
+    };
+    h.remove_ai_model(SMALL).unwrap();
+    assert!(!r.model_file().exists() && !r.fake.engine_running(), "the engine ended before its model went");
+    assert!(h.remove_ai_model("nope").is_err());
+    r.install_small("medium");
+    r.svc.start(SMALL, "medium").unwrap();
+    h.remove_ai_engine().unwrap();
+    assert!(!r.fake.engine_running());
+    assert!(!r.dir.path().join("engine").exists());
+}

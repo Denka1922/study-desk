@@ -155,6 +155,19 @@ pub fn build(
     gpu_name: impl Fn() -> String + Send + Sync + 'static,
     open_path: impl Fn(&std::path::Path) -> Result<(), String> + Send + Sync + 'static,
 ) -> Service {
+    build_with_handlers(data_dir, program_dir, facts, gpu_name, open_path, |h| Box::new(h))
+}
+
+/// Like `build`, but the shell can put the running services in front of the file removal (the AI engine must end
+/// before its files are deleted, as the Electron version did through its services).
+pub fn build_with_handlers(
+    data_dir: std::path::PathBuf,
+    program_dir: std::path::PathBuf,
+    facts: super::files::Facts,
+    gpu_name: impl Fn() -> String + Send + Sync + 'static,
+    open_path: impl Fn(&std::path::Path) -> Result<(), String> + Send + Sync + 'static,
+    make_handlers: impl FnOnce(super::handlers::DirHandlers) -> Box<dyn super::storage::Handlers>,
+) -> Service {
     let ai_dir = data_dir.join("ai");
     let voice_dir = data_dir.join("voice-data");
     let ai_cat: Value = serde_json::from_str(crate::catalog::AI_CATALOG).unwrap_or(Value::Null);
@@ -168,7 +181,7 @@ pub fn build(
             voice_packs: crate::catalog::voice_packs(&voice_cat),
             listen_packs: crate::catalog::listen_packs(&voice_cat),
             disk: Box::new(disk_space),
-            handlers: Box::new(super::handlers::DirHandlers { ai_dir: ai_dir.clone(), voice_dir: voice_dir.clone(), ai_models }),
+            handlers: make_handlers(super::handlers::DirHandlers { ai_dir: ai_dir.clone(), voice_dir: voice_dir.clone(), ai_models }),
         },
         files: Files { facts, program_dir, data_dir, ai_dir, voice_dir, open_path: Box::new(open_path) },
         meters: Meters::new(gpu_name),

@@ -44,7 +44,7 @@ pub struct RealBackend {
 
 impl RealBackend {
     pub fn new(data_dir: &Path) -> Self {
-        let pid_file = data_dir.join("engine").join("engine.pid");
+        let pid_file = data_dir.join("engine.pid");
         RealBackend { engine: Engine::new(EngineConfig::new(Some(pid_file))) }
     }
 
@@ -514,6 +514,31 @@ impl AiService {
         }
         self.inner.wake.notify_all();
         self.inner.backend.engine_stop();
+    }
+}
+
+/// Settings removes files through this: the AI engine ends first, so nothing holds the files open.
+pub struct AiHandlers {
+    pub files: crate::settings::handlers::DirHandlers,
+    pub ai: AiService,
+}
+
+impl crate::settings::storage::Handlers for AiHandlers {
+    fn remove_ai_model(&self, id: &str) -> Result<(), String> {
+        self.ai.remove(id).map(|_| ()).map_err(|e| e.message)
+    }
+    fn remove_ai_engine(&self) -> Result<(), String> {
+        self.ai.stop();
+        self.files.remove_ai_engine()
+    }
+    fn remove_voice_pack(&self, id: &str) -> Result<(), String> {
+        self.files.remove_voice_pack(id)
+    }
+    fn remove_listen_pack(&self, id: &str) -> Result<(), String> {
+        self.files.remove_listen_pack(id)
+    }
+    fn clear_voice_cache(&self) -> Result<(), String> {
+        self.files.clear_voice_cache()
     }
 }
 

@@ -60,7 +60,39 @@
     }
   };
 
-  Object.defineProperty(window, 'studyDesk', { value: Object.freeze({ settings: Object.freeze(settings), sync: Object.freeze(sync) }), enumerable: true });
+  // The AI Tutor. Errors reach the page as {kind, message, suggestion?}, never as anything else.
+  var AI_FAILED = 'Something went wrong with the AI.';
+  function aiCall(name, arg) {
+    return T.invoke('ai_call', { name: name, arg: arg === undefined ? null : arg }).then(null, function (e) {
+      var out = { kind: e && typeof e.kind === 'string' ? e.kind : 'bad', message: e && typeof e.message === 'string' ? e.message : AI_FAILED };
+      if (e && e.suggestion && typeof e.suggestion === 'object') out.suggestion = e.suggestion;
+      return Promise.reject(out);
+    });
+  }
+  var ai = {
+    version: 1,
+    getHardware: function () { return aiCall('getHardware'); },
+    recommend: function (a) { return aiCall('recommend', a); },
+    local: {
+      status: function () { return aiCall('local:status'); },
+      install: function (a) { return aiCall('local:install', a); },
+      cancel: function () { return aiCall('local:cancel'); },
+      remove: function (a) { return aiCall('local:remove', a); },
+      removeAll: function () { return aiCall('local:removeAll'); },
+      start: function (a) { return aiCall('local:start', a); },
+      stop: function () { return aiCall('local:stop'); },
+      onProgress: function (cb) {
+        if (typeof cb !== 'function') throw new TypeError('onProgress needs a function');
+        return onEvent('study-desk:ai:progress', cb);
+      }
+    },
+    cli: { detect: function () { return aiCall('cli:detect'); } },
+    chat: function (a) { return aiCall('chat', a); },
+    cancelChat: function () { return aiCall('cancelChat'); }
+  };
+  ai.local = Object.freeze(ai.local); ai.cli = Object.freeze(ai.cli);
+
+  Object.defineProperty(window, 'studyDesk', { value: Object.freeze({ ai: Object.freeze(ai), settings: Object.freeze(settings), sync: Object.freeze(sync) }), enumerable: true });
 
   // Links to other sites open in the user's browser (the Shortcuts screen). The Rust side checks every address again.
   function openOutside(url) { T.invoke('open_external', { url: String(url) }).then(null, function () {}); }

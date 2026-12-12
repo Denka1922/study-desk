@@ -1,6 +1,7 @@
 //! The AI Tutor: hardware, power levels, model picker, download, engine, local chat and command-line tools.
 //! Port of desktop/ai/*. Everything here is blocking code that the shell runs off the main thread.
 
+pub mod api;
 pub mod catalog;
 pub mod cli;
 pub mod download;

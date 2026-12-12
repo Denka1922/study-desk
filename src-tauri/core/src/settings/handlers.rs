@@ -1,6 +1,6 @@
 //! Removing downloads from the disk. Used by the Settings page.
-//! Until the AI engine and the voice host are ported, nothing is running that could hold these files open; when they
-//! are, the services will stop first and then call these (as the Electron version did through its services).
+//! These only delete files. The shell puts the running services in front of them (the AI engine and the voice host
+//! end first, so nothing holds the files open), as the Electron version did through its services.
 
 use super::storage::{AiModel, Handlers};
 use std::fs;

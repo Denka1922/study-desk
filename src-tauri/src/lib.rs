@@ -7,9 +7,13 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+use studydesk_core::ai::api::AiApi;
+use studydesk_core::ai::catalog::Catalog;
+use studydesk_core::ai::service::{AiHandlers, AiService, RealBackend};
 use studydesk_core::links::{external_target, link_action, LinkAction};
 use studydesk_core::settings::files::Facts;
-use studydesk_core::settings::service::{build, Service};
+use studydesk_core::settings::handlers::DirHandlers;
+use studydesk_core::settings::service::{build_with_handlers, Service};
 use studydesk_core::sync::api::SyncApi;
 use studydesk_core::sync::lan::{LanConfig, LanServer};
 use studydesk_core::sync::page::PageBridge;
@@ -23,6 +27,7 @@ use tauri_plugin_opener::OpenerExt;
 const APP_URLS: [&str; 2] = ["tauri://localhost/", "http://tauri.localhost/"];
 const SYNC_REQUEST_EVENT: &str = "study-desk:sync:request";
 const SYNC_STATUS_EVENT: &str = "study-desk:sync:status:event";
+const AI_PROGRESS_EVENT: &str = "study-desk:ai:progress";
 
 fn is_app_page(url: &str) -> bool {
     APP_URLS.iter().any(|a| link_action(url, a) == LinkAction::Allow)
@@ -35,6 +40,16 @@ async fn settings_call(state: tauri::State<'_, Arc<Service>>, name: String, arg:
     tauri::async_runtime::spawn_blocking(move || service.call(&name, &arg.unwrap_or(Value::Null)))
         .await
         .unwrap_or_else(|_| Err(json!({ "kind": "bad", "message": "Settings could not read that. Try again." })))
+}
+
+/// AI calls from the page. A chat or a download can take minutes, so they run off the main thread; the errors are
+/// `{kind, message, suggestion?}` objects the page already understands.
+#[tauri::command]
+async fn ai_call(state: tauri::State<'_, Arc<AiApi>>, name: String, arg: Option<Value>) -> Result<Value, Value> {
+    let api = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || api.call(&name, &arg.unwrap_or(Value::Null)))
+        .await
+        .unwrap_or_else(|_| Err(json!({ "kind": "bad", "message": "Something went wrong with the AI. Try again." })))
 }
 
 /// Sync calls from the page. Starting, stopping and forgetting touch the network and sockets, so they run off the main thread.
@@ -94,6 +109,15 @@ fn hhmm(ms: u64) -> String {
     chrono::DateTime::from_timestamp_millis(ms as i64).map(|d| d.with_timezone(&chrono::Local).format("%H:%M").to_string()).unwrap_or_default()
 }
 
+/// The AI Tutor. Models and the engine live in the `ai` folder of the data folder, as in the Electron version.
+fn build_ai(app: &tauri::AppHandle, data_dir: &std::path::Path) -> AiService {
+    let to_page = app.clone();
+    let ai_dir = data_dir.join("ai");
+    AiService::new(ai_dir.clone(), Catalog::shipped(), Arc::new(RealBackend::new(&ai_dir)), Arc::new(move |v| {
+        let _ = to_page.emit_to("main", AI_PROGRESS_EVENT, v);
+    }))
+}
+
 /// Sync with the phone: the door stays closed until the user pairs a device in the app.
 fn build_sync(app: &tauri::AppHandle) -> Arc<SyncApi> {
     let (to_page, to_status) = (app.clone(), app.clone());
@@ -129,11 +153,21 @@ pub fn run() {
     }
     builder
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![settings_call, sync_call, open_external])
+        .invoke_handler(tauri::generate_handler![settings_call, sync_call, ai_call, open_external])
         .setup(|app| {
             let program_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default();
             let opener = app.handle().clone();
-            let service = build(data_dir(app), program_dir, facts(app), String::new, move |p| opener.opener().open_path(p.to_string_lossy(), None::<&str>).map_err(|e| e.to_string()));
+            let data = data_dir(app);
+            let ai = build_ai(app.handle(), &data);
+            app.manage(Arc::new(AiApi { service: ai.clone() }));
+            let service = build_with_handlers(
+                data,
+                program_dir,
+                facts(app),
+                String::new,
+                move |p| opener.opener().open_path(p.to_string_lossy(), None::<&str>).map_err(|e| e.to_string()),
+                move |files: DirHandlers| Box::new(AiHandlers { files, ai }),
+            );
             app.manage(Arc::new(service));
             app.manage(build_sync(app.handle()));
 
@@ -159,10 +193,13 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("Study Desk could not start")
         .run(|app, event| {
-            // closing the program closes the Wi-Fi door and ends any waiting
+            // closing the program closes the Wi-Fi door, ends any waiting and ends the AI engine
             if let tauri::RunEvent::Exit = event {
                 if let Some(sync) = app.try_state::<Arc<SyncApi>>() {
                     sync.shutdown();
+                }
+                if let Some(ai) = app.try_state::<Arc<AiApi>>() {
+                    ai.shutdown();
                 }
             }
         });
