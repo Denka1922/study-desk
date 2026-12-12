@@ -111,7 +111,7 @@ fn status_of_a_fresh_device() {
     assert_eq!(s["packs"][0]["installed"], false);
     assert!(s["packs"][0]["voices"][0]["id"].is_string() && s["packs"][0]["voices"][0].get("note").is_some());
     assert_eq!(s["listen"]["ready"], false);
-    assert_eq!(s["listen"]["packs"][0]["credit"].is_string(), true);
+    assert!(s["listen"]["packs"][0]["credit"].is_string());
     assert_eq!(s["studio"], json!({"found": false, "voices": []}));
     assert_eq!(s["installing"], "");
 }

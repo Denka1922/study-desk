@@ -22,6 +22,9 @@ const MIN_HEARD: usize = RATE / 4; // a recording is 0.25 s to 2 minutes of 16 k
 const MAX_HEARD: usize = RATE * 120;
 const MAX_HEARD_TEXT: usize = 4000;
 
+/// What an install does after the engine (and the silence finder) are in: it gets the cancel flag and a progress callback.
+type InstallStep<'a> = dyn Fn(&AtomicBool, &dyn Fn(u64)) -> Result<(), VoiceError> + 'a;
+
 pub struct SpeakArgs {
     /// "pack" or "studio"
     pub source: String,
@@ -171,7 +174,7 @@ impl VoiceService {
     }
 
     /// One install at a time, for voices and listening models alike. `ears` also needs the small shared silence finder.
-    fn install_with(&self, pack_id: &str, asset_bytes: u64, ears: bool, run: &dyn Fn(&AtomicBool, &dyn Fn(u64)) -> Result<(), VoiceError>) -> Result<(), VoiceError> {
+    fn install_with(&self, pack_id: &str, asset_bytes: u64, ears: bool, run: &InstallStep) -> Result<(), VoiceError> {
         if !self.available() {
             return Err(VoiceError::engine("Offline voices are not available on this device. The built-in device voice still works."));
         }
