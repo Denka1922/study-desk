@@ -6,5 +6,6 @@ pub mod cache;
 pub mod catalog;
 pub mod ears;
 pub mod error;
+pub mod sherpa;
 pub mod studio;
 pub mod wav;
