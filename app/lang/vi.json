@@ -506,5 +506,9 @@
   "vc.closeAria": "Đóng gia sư giọng nói",
   "vc.close": "Đóng",
   "vc.getting": "Đang chuẩn bị giọng nói…",
-  "vc.speed": "Tốc độ"
+  "vc.speed": "Tốc độ",
+  "upd.title": "Study Desk {version} đã sẵn sàng",
+  "upd.body": "Bạn đang dùng {current}. Phiên bản mới có trên GitHub. Dữ liệu kế hoạch của bạn vẫn nằm trên thiết bị này.",
+  "upd.now": "Tải bản cập nhật",
+  "upd.stay": "Giữ bản {current}"
 }

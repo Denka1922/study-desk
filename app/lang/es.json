@@ -506,5 +506,9 @@
   "vc.closeAria": "Cerrar el tutor de voz",
   "vc.close": "Cerrar",
   "vc.getting": "Preparando la voz…",
-  "vc.speed": "Velocidad"
+  "vc.speed": "Velocidad",
+  "upd.title": "Study Desk {version} está listo",
+  "upd.body": "Estás en la {current}. La nueva versión está en GitHub. Los datos de tu planificador siguen en este dispositivo.",
+  "upd.now": "Obtener la actualización",
+  "upd.stay": "Quedarme en la {current}"
 }

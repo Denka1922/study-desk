@@ -506,5 +506,9 @@
   "vc.closeAria": "Isara ang voice tutor",
   "vc.close": "Isara",
   "vc.getting": "Inihahanda ang boses…",
-  "vc.speed": "Bilis"
+  "vc.speed": "Bilis",
+  "upd.title": "Handa na ang Study Desk {version}",
+  "upd.body": "Gamit mo ang {current}. Nasa GitHub na ang bagong bersyon. Mananatili sa device na ito ang data ng planner mo.",
+  "upd.now": "Kunin ang update",
+  "upd.stay": "Manatili sa {current}"
 }

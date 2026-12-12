@@ -506,5 +506,9 @@
   "vc.closeAria": "关闭语音导师",
   "vc.close": "关闭",
   "vc.getting": "正在准备语音…",
-  "vc.speed": "语速"
+  "vc.speed": "语速",
+  "upd.title": "Study Desk {version} 已发布",
+  "upd.body": "你正在使用 {current}。新版本已在 GitHub 上发布。你的计划数据仍保存在本设备上。",
+  "upd.now": "获取更新",
+  "upd.stay": "继续使用 {current}"
 }

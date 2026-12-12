@@ -132,9 +132,21 @@
     }
   };
 
+  // Update check: asks GitHub (from Rust, the page's own rules block it) for a newer release. Never rejects.
+  var updates = {
+    version: 1,
+    check: function () {
+      return T.invoke('update_check').then(function (r) {
+        return r && r.available === true && typeof r.latest === 'string' && typeof r.url === 'string'
+          ? { available: true, current: String(r.current || ''), latest: r.latest, url: r.url, notes: typeof r.notes === 'string' ? r.notes : '' }
+          : { available: false };
+      }, function () { return { available: false }; });
+    }
+  };
+
   ai.local = Object.freeze(ai.local); ai.cli = Object.freeze(ai.cli);
 
-  Object.defineProperty(window, 'studyDesk', { value: Object.freeze({ ai: Object.freeze(ai), settings: Object.freeze(settings), sync: Object.freeze(sync), voice: Object.freeze(voice) }), enumerable: true });
+  Object.defineProperty(window, 'studyDesk', { value: Object.freeze({ ai: Object.freeze(ai), settings: Object.freeze(settings), sync: Object.freeze(sync), voice: Object.freeze(voice), updates: Object.freeze(updates) }), enumerable: true });
 
   // Links to other sites open in the user's browser (the Shortcuts screen). The Rust side checks every address again.
   function openOutside(url) { T.invoke('open_external', { url: String(url) }).then(null, function () {}); }

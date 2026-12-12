@@ -7,4 +7,5 @@ pub mod links;
 pub mod settings;
 pub mod sync;
 pub mod sync_crypto;
+pub mod updates;
 pub mod voice;

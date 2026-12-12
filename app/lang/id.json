@@ -506,5 +506,9 @@
   "vc.closeAria": "Tutup tutor suara",
   "vc.close": "Tutup",
   "vc.getting": "Menyiapkan suara…",
-  "vc.speed": "Kecepatan"
+  "vc.speed": "Kecepatan",
+  "upd.title": "Study Desk {version} sudah tersedia",
+  "upd.body": "Anda memakai {current}. Versi baru ada di GitHub. Data perencana Anda tetap di perangkat ini.",
+  "upd.now": "Dapatkan pembaruan",
+  "upd.stay": "Tetap di {current}"
 }

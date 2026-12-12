@@ -506,5 +506,9 @@
   "vc.closeAria": "Funga mwalimu wa sauti",
   "vc.close": "Funga",
   "vc.getting": "Inaandaa sauti…",
-  "vc.speed": "Kasi"
+  "vc.speed": "Kasi",
+  "upd.title": "Study Desk {version} iko tayari",
+  "upd.body": "Unatumia {current}. Toleo jipya liko GitHub. Data ya kipanga ratiba chako inabaki kwenye kifaa hiki.",
+  "upd.now": "Pata sasisho",
+  "upd.stay": "Baki kwenye {current}"
 }

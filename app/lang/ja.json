@@ -506,5 +506,9 @@
   "vc.closeAria": "音声チューターを閉じる",
   "vc.close": "閉じる",
   "vc.getting": "音声を準備しています…",
-  "vc.speed": "速度"
+  "vc.speed": "速度",
+  "upd.title": "Study Desk {version} が公開されました",
+  "upd.body": "現在は {current} をお使いです。新しいバージョンが GitHub にあります。プランナーのデータはこの端末に残ります。",
+  "upd.now": "アップデートを入手",
+  "upd.stay": "{current} のままにする"
 }

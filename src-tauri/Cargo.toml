@@ -4,7 +4,7 @@ resolver = "2"
 
 [package]
 name = "study-desk"
-version = "1.0.4"
+version = "1.1.0"
 description = "Study Desk: a personal student planner"
 edition = "2021"
 rust-version = "1.85"

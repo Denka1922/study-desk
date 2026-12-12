@@ -534,5 +534,9 @@
   "vc.closeAria": "أغلق المدرّس الصوتي",
   "vc.close": "إغلاق",
   "vc.getting": "جارٍ تجهيز الصوت…",
-  "vc.speed": "السرعة"
+  "vc.speed": "السرعة",
+  "upd.title": "Study Desk {version} جاهز",
+  "upd.body": "أنت تستخدم الإصدار {current}. الإصدار الجديد متاح على GitHub. تبقى بيانات مخططك على هذا الجهاز.",
+  "upd.now": "احصل على التحديث",
+  "upd.stay": "ابقَ على الإصدار {current}"
 }

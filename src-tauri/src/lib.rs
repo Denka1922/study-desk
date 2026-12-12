@@ -105,6 +105,15 @@ async fn sync_call(state: tauri::State<'_, Arc<SyncApi>>, name: String, arg: Opt
         .unwrap_or_else(|_| Err(json!({ "message": "Sync did not work." })))
 }
 
+/// Asks GitHub whether a newer release exists. Never fails loudly: no answer simply means "nothing to offer".
+#[tauri::command]
+async fn update_check(app: tauri::AppHandle) -> Value {
+    let current = app.package_info().version.to_string();
+    tauri::async_runtime::spawn_blocking(move || studydesk_core::updates::check(&current))
+        .await
+        .unwrap_or_else(|_| json!({ "available": false, "failed": true }))
+}
+
 /// https links from the page open in the user's browser. Anything else is refused.
 #[tauri::command]
 fn open_external(app: tauri::AppHandle, url: String) -> Result<(), String> {
@@ -216,7 +225,7 @@ pub fn run() {
     }
     builder
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![settings_call, sync_call, ai_call, voice_call, voice_speak, voice_hear, open_external])
+        .invoke_handler(tauri::generate_handler![settings_call, sync_call, ai_call, voice_call, voice_speak, voice_hear, open_external, update_check])
         .setup(|app| {
             let program_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default();
             let opener = app.handle().clone();

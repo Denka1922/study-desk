@@ -506,5 +506,9 @@
   "vc.closeAria": "ভয়েস টিউটর বন্ধ করুন",
   "vc.close": "বন্ধ করুন",
   "vc.getting": "কণ্ঠ প্রস্তুত হচ্ছে…",
-  "vc.speed": "গতি"
+  "vc.speed": "গতি",
+  "upd.title": "Study Desk {version} প্রস্তুত",
+  "upd.body": "আপনি {current} ব্যবহার করছেন। নতুন সংস্করণটি GitHub-এ আছে। আপনার প্ল্যানারের তথ্য এই ডিভাইসেই থাকবে।",
+  "upd.now": "আপডেট নিন",
+  "upd.stay": "{current}-এই থাকুন"
 }

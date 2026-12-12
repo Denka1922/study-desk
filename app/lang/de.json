@@ -506,5 +506,9 @@
   "vc.closeAria": "Sprach-Tutor schließen",
   "vc.close": "Schließen",
   "vc.getting": "Stimme wird vorbereitet…",
-  "vc.speed": "Tempo"
+  "vc.speed": "Tempo",
+  "upd.title": "Study Desk {version} ist da",
+  "upd.body": "Du nutzt {current}. Die neue Version liegt auf GitHub. Deine Planerdaten bleiben auf diesem Gerät.",
+  "upd.now": "Update holen",
+  "upd.stay": "Bei {current} bleiben"
 }

@@ -506,5 +506,9 @@
   "vc.closeAria": "Rufe malamin murya",
   "vc.close": "Rufe",
   "vc.getting": "Ana shirya muryar…",
-  "vc.speed": "Gudu"
+  "vc.speed": "Gudu",
+  "upd.title": "Study Desk {version} ya shirya",
+  "upd.body": "Kana amfani da {current}. Sabon sigar yana kan GitHub. Bayanan mai tsara jaddawalinka suna nan a wannan na'ura.",
+  "upd.now": "Sami sabuntawa",
+  "upd.stay": "Ci gaba da {current}"
 }

@@ -506,5 +506,9 @@
   "vc.closeAria": "आवाज़ वाला ट्यूटर बंद करें",
   "vc.close": "बंद करें",
   "vc.getting": "आवाज़ तैयार हो रही है…",
-  "vc.speed": "गति"
+  "vc.speed": "गति",
+  "upd.title": "Study Desk {version} तैयार है",
+  "upd.body": "आप {current} पर हैं। नया वर्शन GitHub पर उपलब्ध है। आपका प्लानर डेटा इसी डिवाइस पर रहेगा।",
+  "upd.now": "अपडेट पाएँ",
+  "upd.stay": "{current} पर ही रहें"
 }

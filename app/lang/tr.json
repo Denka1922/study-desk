@@ -506,5 +506,9 @@
   "vc.closeAria": "Sesli öğretmeni kapat",
   "vc.close": "Kapat",
   "vc.getting": "Ses hazırlanıyor…",
-  "vc.speed": "Hız"
+  "vc.speed": "Hız",
+  "upd.title": "Study Desk {version} yayında",
+  "upd.body": "Şu an {current} sürümünü kullanıyorsun. Yeni sürüm GitHub'da. Planlayıcı verilerin bu cihazda kalır.",
+  "upd.now": "Güncellemeyi al",
+  "upd.stay": "{current} sürümünde kal"
 }
