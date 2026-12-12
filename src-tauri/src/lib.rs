@@ -20,6 +20,12 @@ use studydesk_core::sync::page::PageBridge;
 use studydesk_core::sync::private_addr::rank_addresses;
 use studydesk_core::sync::relay::{Relay, RelayClient, UreqHttp};
 use studydesk_core::sync::service::{Deps, SyncService, Timing};
+use studydesk_core::voice::api::VoiceApi;
+use studydesk_core::voice::catalog::Catalog as VoiceCatalog;
+use studydesk_core::voice::host::{current_exe_worker, Host, HostConfig};
+use studydesk_core::voice::install::RealBackend as VoiceBackend;
+use studydesk_core::voice::service::{VoiceHandlers, VoiceService};
+use studydesk_core::voice::studio::Studio;
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_opener::OpenerExt;
 
@@ -28,6 +34,7 @@ const APP_URLS: [&str; 2] = ["tauri://localhost/", "http://tauri.localhost/"];
 const SYNC_REQUEST_EVENT: &str = "study-desk:sync:request";
 const SYNC_STATUS_EVENT: &str = "study-desk:sync:status:event";
 const AI_PROGRESS_EVENT: &str = "study-desk:ai:progress";
+const VOICE_PROGRESS_EVENT: &str = "study-desk:voice:progress";
 
 fn is_app_page(url: &str) -> bool {
     APP_URLS.iter().any(|a| link_action(url, a) == LinkAction::Allow)
@@ -50,6 +57,43 @@ async fn ai_call(state: tauri::State<'_, Arc<AiApi>>, name: String, arg: Option<
     tauri::async_runtime::spawn_blocking(move || api.call(&name, &arg.unwrap_or(Value::Null)))
         .await
         .unwrap_or_else(|_| Err(json!({ "kind": "bad", "message": "Something went wrong with the AI. Try again." })))
+}
+
+/// Voice calls from the page (install, status, stop ...). Same error shape as the AI: `{kind, message}`.
+#[tauri::command]
+async fn voice_call(state: tauri::State<'_, Arc<VoiceApi>>, name: String, arg: Option<Value>) -> Result<Value, Value> {
+    let api = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || api.call(&name, &arg.unwrap_or(Value::Null)))
+        .await
+        .unwrap_or_else(|_| Err(json!({ "kind": "bad", "message": "The voice did not work. Try again." })))
+}
+
+/// One line of text spoken. The sound travels as raw bytes, not as JSON text: the first byte says whether it came from the
+/// cache (1) or was just made (0), the rest is the WAV file.
+#[tauri::command]
+async fn voice_speak(state: tauri::State<'_, Arc<VoiceApi>>, arg: Value) -> Result<tauri::ipc::Response, Value> {
+    let api = Arc::clone(state.inner());
+    let sound = tauri::async_runtime::spawn_blocking(move || api.speak(&arg))
+        .await
+        .unwrap_or_else(|_| Err(json!({ "kind": "bad", "message": "The voice did not work. Try again." })))?;
+    let mut bytes = Vec::with_capacity(sound.wav.len() + 1);
+    bytes.push(u8::from(sound.cached));
+    bytes.extend_from_slice(&sound.wav);
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// A recording heard. The body is the recording as raw 32-bit floats (mono, 16 kHz); the model and language come as headers.
+#[tauri::command]
+async fn voice_hear(state: tauri::State<'_, Arc<VoiceApi>>, request: tauri::ipc::Request<'_>) -> Result<Value, Value> {
+    let invalid = || json!({ "kind": "bad", "message": "The request was not valid." });
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).map(str::to_string);
+    let (Some(pack), Some(lang)) = (header("x-pack-id"), header("x-lang")) else { return Err(invalid()) };
+    let tauri::ipc::InvokeBody::Raw(samples) = request.body() else { return Err(invalid()) };
+    let samples = samples.clone();
+    let api = Arc::clone(state.inner());
+    tauri::async_runtime::spawn_blocking(move || api.hear(&pack, &lang, &samples))
+        .await
+        .unwrap_or_else(|_| Err(json!({ "kind": "bad", "message": "The voice did not work. Try again." })))
 }
 
 /// Sync calls from the page. Starting, stopping and forgetting touch the network and sockets, so they run off the main thread.
@@ -118,6 +162,25 @@ fn build_ai(app: &tauri::AppHandle, data_dir: &std::path::Path) -> AiService {
     }))
 }
 
+/// Spoken lessons and speech input. Downloads live in `voice-data` of the data folder, as in the Electron version. The
+/// engine runs in helper processes (this same program started with `--voice-worker`, see main.rs).
+fn build_voice(app: &tauri::AppHandle, data_dir: &std::path::Path) -> Arc<VoiceService> {
+    let to_page = app.clone();
+    let hw = studydesk_core::ai::hardware::read_hardware_with(studydesk_core::ai::hardware::platform_word(), studydesk_core::ai::hardware::arch_word(), |_| studydesk_core::ai::hardware::Gpu::none());
+    Arc::new(VoiceService::new(
+        data_dir.join("voice-data"),
+        VoiceCatalog::shipped(),
+        hw,
+        Arc::new(VoiceBackend),
+        Host::new(HostConfig::voice(current_exe_worker())),
+        Host::new(HostConfig::listener(current_exe_worker())),
+        Studio::default(),
+        Arc::new(move |v| {
+            let _ = to_page.emit_to("main", VOICE_PROGRESS_EVENT, v);
+        }),
+    ))
+}
+
 /// Sync with the phone: the door stays closed until the user pairs a device in the app.
 fn build_sync(app: &tauri::AppHandle) -> Arc<SyncApi> {
     let (to_page, to_status) = (app.clone(), app.clone());
@@ -153,20 +216,22 @@ pub fn run() {
     }
     builder
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![settings_call, sync_call, ai_call, open_external])
+        .invoke_handler(tauri::generate_handler![settings_call, sync_call, ai_call, voice_call, voice_speak, voice_hear, open_external])
         .setup(|app| {
             let program_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(PathBuf::from)).unwrap_or_default();
             let opener = app.handle().clone();
             let data = data_dir(app);
             let ai = build_ai(app.handle(), &data);
             app.manage(Arc::new(AiApi { service: ai.clone() }));
+            let voice = build_voice(app.handle(), &data);
+            app.manage(Arc::new(VoiceApi::new(voice.clone())));
             let service = build_with_handlers(
                 data,
                 program_dir,
                 facts(app),
                 String::new,
                 move |p| opener.opener().open_path(p.to_string_lossy(), None::<&str>).map_err(|e| e.to_string()),
-                move |files: DirHandlers| Box::new(AiHandlers { files, ai }),
+                move |files: DirHandlers| Box::new(VoiceHandlers { inner: AiHandlers { files, ai }, voice }),
             );
             app.manage(Arc::new(service));
             app.manage(build_sync(app.handle()));
@@ -200,6 +265,9 @@ pub fn run() {
                 }
                 if let Some(ai) = app.try_state::<Arc<AiApi>>() {
                     ai.shutdown();
+                }
+                if let Some(voice) = app.try_state::<Arc<VoiceApi>>() {
+                    voice.shutdown();
                 }
             }
         });

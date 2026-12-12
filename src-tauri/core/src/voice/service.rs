@@ -399,5 +399,38 @@ impl VoiceService {
     pub fn clear_cache(&self) {
         self.cache.clear();
     }
+
+    /// (speaking helper running, listening helper running)
+    pub fn running(&self) -> (bool, bool) {
+        (self.speaker.running(), self.ears.running())
+    }
+}
+
+/// Settings removes voice files through this: the voice helpers end first, so nothing holds the files open.
+/// It wraps whatever handlers are already in place (the AI ones).
+pub struct VoiceHandlers<H> {
+    pub inner: H,
+    pub voice: Arc<VoiceService>,
+}
+
+impl<H: crate::settings::storage::Handlers> crate::settings::storage::Handlers for VoiceHandlers<H> {
+    fn remove_ai_model(&self, id: &str) -> Result<(), String> {
+        self.inner.remove_ai_model(id)
+    }
+    fn remove_ai_engine(&self) -> Result<(), String> {
+        self.inner.remove_ai_engine()
+    }
+    fn remove_voice_pack(&self, id: &str) -> Result<(), String> {
+        self.voice.stop_all();
+        self.inner.remove_voice_pack(id)
+    }
+    fn remove_listen_pack(&self, id: &str) -> Result<(), String> {
+        self.voice.stop_all();
+        self.inner.remove_listen_pack(id)
+    }
+    fn clear_voice_cache(&self) -> Result<(), String> {
+        self.voice.stop_all();
+        self.inner.clear_voice_cache()
+    }
 }
 

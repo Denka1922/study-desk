@@ -90,9 +90,51 @@
     chat: function (a) { return aiCall('chat', a); },
     cancelChat: function () { return aiCall('cancelChat'); }
   };
+  // Voice: spoken lessons and speech input. Errors are {kind, message}. The sound travels as raw bytes.
+  var VOICE_FAILED = 'The voice did not work. Try again.';
+  function voiceFail(e) {
+    return Promise.reject({ kind: e && typeof e.kind === 'string' ? e.kind : 'bad', message: e && typeof e.message === 'string' ? e.message : VOICE_FAILED });
+  }
+  function voiceCall(name, arg) {
+    return T.invoke('voice_call', { name: name, arg: arg === undefined ? null : arg }).then(null, voiceFail);
+  }
+  var voice = {
+    version: 1,
+    status: function () { return voiceCall('status'); },
+    refreshStudio: function () { return voiceCall('refreshStudio'); },
+    install: function (a) { return voiceCall('install', a); },
+    cancel: function () { return voiceCall('cancel'); },
+    remove: function (a) { return voiceCall('remove', a); },
+    removeAll: function () { return voiceCall('removeAll'); },
+    // the answer is [1 byte: from the cache?][WAV file]; the page gets {wav, cached} like before
+    speak: function (a) {
+      return T.invoke('voice_speak', { arg: a === undefined ? null : a }).then(function (buf) {
+        var all = buf instanceof ArrayBuffer ? buf : (buf && buf.buffer instanceof ArrayBuffer ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : null);
+        if (!all || all.byteLength < 2) return Promise.reject({ kind: 'engine', message: 'The voice sent no sound.' });
+        return { wav: all.slice(1), cached: new Uint8Array(all, 0, 1)[0] === 1 };
+      }, voiceFail);
+    },
+    cancelSpeak: function () { return voiceCall('cancelSpeak'); },
+    listenInstall: function (a) { return voiceCall('listenInstall', a); },
+    listenRemove: function (a) { return voiceCall('listenRemove', a); },
+    // the recording goes as the raw bytes of the Float32Array; the model and language travel as headers
+    hear: function (a) {
+      if (!a || typeof a.packId !== 'string' || typeof a.lang !== 'string' || !(a.samples instanceof Float32Array)) {
+        return Promise.reject({ kind: 'bad', message: 'The request was not valid.' });
+      }
+      var bytes = new Uint8Array(a.samples.buffer, a.samples.byteOffset, a.samples.byteLength);
+      return T.invoke('voice_hear', bytes, { headers: { 'x-pack-id': a.packId, 'x-lang': a.lang } }).then(null, voiceFail);
+    },
+    cancelHear: function () { return voiceCall('cancelHear'); },
+    onProgress: function (cb) {
+      if (typeof cb !== 'function') throw new TypeError('onProgress needs a function');
+      return onEvent('study-desk:voice:progress', cb);
+    }
+  };
+
   ai.local = Object.freeze(ai.local); ai.cli = Object.freeze(ai.cli);
 
-  Object.defineProperty(window, 'studyDesk', { value: Object.freeze({ ai: Object.freeze(ai), settings: Object.freeze(settings), sync: Object.freeze(sync) }), enumerable: true });
+  Object.defineProperty(window, 'studyDesk', { value: Object.freeze({ ai: Object.freeze(ai), settings: Object.freeze(settings), sync: Object.freeze(sync), voice: Object.freeze(voice) }), enumerable: true });
 
   // Links to other sites open in the user's browser (the Shortcuts screen). The Rust side checks every address again.
   function openOutside(url) { T.invoke('open_external', { url: String(url) }).then(null, function () {}); }

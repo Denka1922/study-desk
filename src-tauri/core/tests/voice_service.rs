@@ -246,3 +246,45 @@ fn unsupported_devices_are_told_so() {
     assert_eq!(e.kind, "engine");
     assert!(e.message.contains("not available on this device"));
 }
+
+#[test]
+fn settings_removals_end_the_voice_helpers_first_and_then_delegate() {
+    use studydesk_core::settings::storage::Handlers;
+    use studydesk_core::voice::service::VoiceHandlers;
+    struct Inner(Arc<Mutex<Vec<String>>>);
+    impl Handlers for Inner {
+        fn remove_ai_model(&self, id: &str) -> Result<(), String> {
+            self.0.lock().unwrap().push(format!("model {id}"));
+            Ok(())
+        }
+        fn remove_ai_engine(&self) -> Result<(), String> {
+            self.0.lock().unwrap().push("engine".into());
+            Ok(())
+        }
+        fn remove_voice_pack(&self, id: &str) -> Result<(), String> {
+            self.0.lock().unwrap().push(format!("voice {id}"));
+            Ok(())
+        }
+        fn remove_listen_pack(&self, id: &str) -> Result<(), String> {
+            self.0.lock().unwrap().push(format!("listen {id}"));
+            Err("nope".into())
+        }
+        fn clear_voice_cache(&self) -> Result<(), String> {
+            self.0.lock().unwrap().push("cache".into());
+            Ok(())
+        }
+    }
+    let r = rig();
+    installed(&r);
+    r.svc.speak(&say("kokoro-en", "af_heart", "hi", "en")).unwrap();
+    assert_eq!(r.svc.running(), (true, false));
+    let log = Arc::new(Mutex::new(vec![]));
+    let h = VoiceHandlers { inner: Inner(log.clone()), voice: r.svc.clone() };
+    h.remove_voice_pack("kokoro-en").unwrap();
+    assert_eq!(r.svc.running(), (false, false));
+    assert_eq!(h.remove_listen_pack("m").unwrap_err(), "nope", "the inner result is passed on");
+    h.clear_voice_cache().unwrap();
+    h.remove_ai_model("a").unwrap();
+    h.remove_ai_engine().unwrap();
+    assert_eq!(*log.lock().unwrap(), ["voice kokoro-en", "listen m", "cache", "model a", "engine"]);
+}
