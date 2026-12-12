@@ -60,6 +60,12 @@ pub trait Fetch: Send + Sync {
     fn get(&self, url: &str, range_from: Option<u64>) -> Result<Reply, NoAnswer>;
 }
 
+/// Trust the computer's own certificate store, like a browser does. School and company networks that inspect
+/// secure connections install their certificate there; the built-in list of the TLS library would refuse it.
+pub fn platform_tls() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build()
+}
+
 pub struct UreqFetch {
     agent: ureq::Agent,
 }
@@ -74,6 +80,7 @@ impl UreqFetch {
     pub fn new() -> Self {
         let agent: ureq::Agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
+            .tls_config(platform_tls())
             .max_redirects(0)
             .timeout_connect(Some(Duration::from_secs(30)))
             .timeout_recv_response(Some(Duration::from_secs(60)))

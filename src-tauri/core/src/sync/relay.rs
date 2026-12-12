@@ -60,7 +60,7 @@ pub struct UreqHttp {
 
 impl UreqHttp {
     pub fn new(timeout: Duration) -> Self {
-        let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).max_redirects(0).timeout_global(Some(timeout)).build().into();
+        let agent: ureq::Agent = ureq::Agent::config_builder().http_status_as_error(false).tls_config(crate::ai::download::platform_tls()).max_redirects(0).timeout_global(Some(timeout)).build().into();
         UreqHttp { agent }
     }
 }

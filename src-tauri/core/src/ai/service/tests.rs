@@ -467,3 +467,35 @@ fn settings_removals_go_through_the_ai_service() {
     assert!(!r.fake.engine_running());
     assert!(!r.dir.path().join("engine").exists());
 }
+
+/// Needs the internet: downloads the real Windows engine from GitHub (following its redirect to the allowlisted
+/// download host), verifies the checksum from the catalog and unpacks it. Run with `cargo test -- --ignored real_engine`.
+#[test]
+#[ignore]
+fn real_engine_download_from_github() {
+    let dir = tempfile::tempdir().unwrap();
+    let backend = RealBackend::new(dir.path());
+    let hw = test_hardware("win32", "x64", 16.0, 12.0, false);
+    let cat = Catalog::shipped();
+    let cancel = AtomicBool::new(false);
+    let last = Mutex::new((0u64, 0u64));
+    let got = backend.ensure_engine(dir.path(), &hw, &cat, &cancel, &|d, t| *lock(&last) = (d, t)).unwrap();
+    assert_eq!(got.asset_id, "win-x64-cpu");
+    assert!(got.server_path.exists() && got.server_path.ends_with("llama-server.exe"));
+    let (d, t) = *lock(&last);
+    assert_eq!(d, t);
+    assert_eq!(t, cat.engine.assets["win-x64-cpu"].size_bytes);
+    // a second call finds it and downloads nothing
+    let again = backend.ensure_engine(dir.path(), &hw, &cat, &cancel, &|_, _| panic!("downloaded twice")).unwrap();
+    assert_eq!(again.server_path, got.server_path);
+}
+
+/// Unpacks the real macOS archive with the system tar (Linux and Mac only), as the Mac install does.
+#[test]
+#[ignore]
+fn real_mac_archive_unpacks() {
+    let src = std::env::var("STUDYDESK_REAL_DIR").expect("STUDYDESK_REAL_DIR");
+    let dir = tempfile::tempdir().unwrap();
+    crate::ai::engine::extract_archive(&Path::new(&src).join("llama-b12360-bin-macos-arm64.tar.gz"), dir.path(), "tar.gz").unwrap();
+    assert!(dir.path().join("llama-b12360").join("llama-server").exists());
+}
