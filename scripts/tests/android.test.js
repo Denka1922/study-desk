@@ -77,7 +77,7 @@ test('launcher icons are ours, adaptive icon is wired, splash is not the Capacit
   const xml = read(`${RES}/mipmap-anydpi-v26/ic_launcher.xml`);
   assert.match(xml, /@color\/ic_launcher_background/);
   assert.match(xml, /@mipmap\/ic_launcher_foreground/);
-  assert.match(read(`${RES}/values/ic_launcher_background.xml`), /#2540D9/i);
+  assert.match(read(`${RES}/values/ic_launcher_background.xml`), /#0B1F4A/i);
   const defaults = ['08cc34ad7713fe7e', '5cf98b4451bd99b2', '22f87e1e3bc89aa0', '42aa26392546fcde', '60393ce8636fd263',
     'c5015f4ba3628392', '07fa579e1c83e04b', 'b73049cb37fe76d6', '0c7f1212f25b7b90', '3db071a03b2f8ffe'];
   const splashes = walk(path.join(ROOT, RES)).filter(f => path.basename(f) === 'splash.png');

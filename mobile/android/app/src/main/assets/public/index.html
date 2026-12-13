@@ -541,7 +541,7 @@ li.ai-opt{display:block}
 
 <div class="app">
   <aside class="side" aria-label="Menu">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H4z"/><path d="M2 20h20"/></svg></span><b>Study Desk</b></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="175" ry="175" fill="#0B1F4A" /> <path d="M 512 188 L 535 256 L 603 279 L 535 302 L 512 370 L 489 302 L 421 279 L 489 256 Z" fill="#F5A623" /> <g fill="none" stroke="#FFFFFF" stroke-width="35" stroke-linecap="round" stroke-linejoin="round"> <path d="M 512 456 C 460 390, 360 362, 278 362 L 278 706 C 360 706, 460 734, 512 795 Z" /> <path d="M 512 456 C 564 390, 664 362, 746 362 L 746 706 C 664 706, 564 734, 512 795 Z" /> <path d="M 278 420 L 210 420 L 210 778 L 430 778 C 460 778, 482 816, 512 816" /> <path d="M 746 420 L 814 420 L 814 778 L 594 778 C 564 778, 542 816, 512 816" /> </g></svg></span><b>Study Desk</b></div>
 
     <nav class="nav-group" aria-label="Plan" data-i18n-aria="nav.plan">
       <div class="nav-label" data-i18n="nav.plan">Plan</div>
@@ -573,7 +573,7 @@ li.ai-opt{display:block}
 
   <main class="main" id="main">
     <div class="topbar">
-      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H4z"/><path d="M2 20h20"/></svg></span><b>Study Desk</b></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 1024 1024"><rect width="1024" height="1024" rx="175" ry="175" fill="#0B1F4A" /> <path d="M 512 188 L 535 256 L 603 279 L 535 302 L 512 370 L 489 302 L 421 279 L 489 256 Z" fill="#F5A623" /> <g fill="none" stroke="#FFFFFF" stroke-width="35" stroke-linecap="round" stroke-linejoin="round"> <path d="M 512 456 C 460 390, 360 362, 278 362 L 278 706 C 360 706, 460 734, 512 795 Z" /> <path d="M 512 456 C 564 390, 664 362, 746 362 L 746 706 C 664 706, 564 734, 512 795 Z" /> <path d="M 278 420 L 210 420 L 210 778 L 430 778 C 460 778, 482 816, 512 816" /> <path d="M 746 420 L 814 420 L 814 778 L 594 778 C 564 778, 542 816, 512 816" /> </g></svg></span><b>Study Desk</b></div>
       <div style="display:flex;gap:10px;align-items:center">
         <span class="status" data-s="local"><i></i><span class="status-t" data-i18n="ch.loading">Loading</span></span>
         <button class="btn small icon-btn" type="button" id="settings-top" data-view="settings" aria-label="Settings" data-i18n-aria="nav.settings"><svg width="18" height="18" aria-hidden="true"><use href="#i-gear"/></svg></button>
@@ -4380,8 +4380,8 @@ else{ mountDevices(); startApp(); }
 .view-head h1{overflow-wrap:anywhere}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 /* ---- 1.1 look: blue brand mark, solid pill for the open page, floating phone bar, display headline ---- */
-.brand-mark{display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:10px;background:var(--accent)}
-.brand-mark svg{width:18px;height:18px;fill:none;stroke:var(--accent-ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.brand-mark{display:block;width:38px;height:38px;padding:0;border-radius:11px;background:none;overflow:hidden;box-shadow:0 8px 18px -10px #0B1F4A}
+.brand-mark svg{display:block;width:100%;height:100%}
 .brand b{font-size:21px;font-weight:700}
 .side{padding:26px 16px;gap:26px}
 .nav-label{font-family:var(--f-mono);font-weight:500;letter-spacing:.08em}
@@ -4435,6 +4435,31 @@ else{ mountDevices(); startApp(); }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tabbar{background:var(--surface)}}
 @media (prefers-reduced-transparency:reduce){.tabbar{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}.tabbar::before{display:none}}
 @media (prefers-reduced-motion:reduce){.tab:active{transform:none}}
+
+/* ---- desktop: the side menu gets the same glass as the phone bar ---- */
+@media (min-width:860px){
+  body{background-image:radial-gradient(1100px 460px at 88% -8%,color-mix(in srgb,var(--accent) 12%,transparent),transparent),radial-gradient(620px 520px at 2% 96%,color-mix(in srgb,#F5A623 14%,transparent),transparent),radial-gradient(520px 420px at 14% 6%,color-mix(in srgb,var(--accent) 14%,transparent),transparent);background-attachment:fixed}
+  .side{
+    --glass-hi:rgba(255,255,255,.78);--glass-lo:rgba(255,255,255,.14);--glass-rim:rgba(255,255,255,.6);
+    background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 62%,transparent),color-mix(in srgb,var(--surface) 38%,transparent));
+    -webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);
+    border:1px solid var(--glass-rim);border-radius:28px;
+    box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 var(--glass-lo),0 24px 50px -24px rgba(10,15,40,.4);
+  }
+  .side .nav-btn[aria-current="page"]{
+    color:var(--accent);
+    background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.26));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.2),0 8px 16px -10px var(--accent);
+  }
+  .side .nav-btn[aria-current="page"] .nav-badge{background:var(--accent);color:var(--accent-ink)}
+  :root[data-theme="dark"] .side{--glass-hi:rgba(255,255,255,.2);--glass-lo:rgba(255,255,255,.05);--glass-rim:rgba(255,255,255,.16)}
+  :root[data-theme="dark"] .side .nav-btn[aria-current="page"]{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06));box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 16px -10px var(--accent)}
+}
+@media (min-width:860px) and (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .side{--glass-hi:rgba(255,255,255,.2);--glass-lo:rgba(255,255,255,.05);--glass-rim:rgba(255,255,255,.16)}
+  :root:not([data-theme="light"]) .side .nav-btn[aria-current="page"]{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06));box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 16px -10px var(--accent)}
+}
+@media (min-width:860px) and (prefers-reduced-transparency:reduce){.side{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
 
 </body>
