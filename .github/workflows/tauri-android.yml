@@ -44,11 +44,9 @@ jobs:
       - name: Make the Android project
         working-directory: src-tauri
         run: tauri android init --ci
-      - name: Use the newest Gradle
+      - name: Gradle version the template asks for
         working-directory: src-tauri/gen/android
-        run: |
-          sed -i 's#gradle-[0-9.]*-\(bin\|all\)\.zip#gradle-8.14.3-bin.zip#' gradle/wrapper/gradle-wrapper.properties
-          cat gradle/wrapper/gradle-wrapper.properties
+        run: cat gradle/wrapper/gradle-wrapper.properties
       - name: Build the APK
         working-directory: src-tauri
         run: tauri android build --apk --target aarch64 --target armv7
