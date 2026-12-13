@@ -5,7 +5,7 @@
   "identifier": "app.studydesk.planner",
   "build": {
     "frontendDist": "./dist",
-    "beforeBuildCommand": "node ../scripts/prepare-tauri.js"
+    "beforeBuildCommand": "node scripts/prepare-tauri.js || node ../scripts/prepare-tauri.js"
   },
   "app": {
     "withGlobalTauri": true,
