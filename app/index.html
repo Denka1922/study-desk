@@ -4404,6 +4404,37 @@ else{ mountDevices(); startApp(); }
   .brand b{font-size:20px}
 }
 @media (prefers-reduced-motion:reduce){.side .nav-btn,.tab{transition:none}.side .nav-btn:hover{transform:none}}
+
+/* ---- liquid glass bottom bar (phone): glass only on the navigation layer; the page content stays flat and shows through ---- */
+@media (max-width:859px){
+  .tabbar{
+    --glass-hi:rgba(255,255,255,.78);--glass-lo:rgba(255,255,255,.14);--glass-rim:rgba(255,255,255,.6);
+    background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 52%,transparent),color-mix(in srgb,var(--surface) 30%,transparent));
+    -webkit-backdrop-filter:blur(24px) saturate(190%) brightness(1.04);backdrop-filter:blur(24px) saturate(190%) brightness(1.04);
+    border:1px solid var(--glass-rim);border-radius:32px;padding:6px;overflow:hidden;
+    box-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -1px 0 var(--glass-lo),inset 0 0 22px -8px var(--glass-lo),0 20px 44px -16px rgba(10,15,40,.5);
+  }
+  .tabbar::before{content:"";position:absolute;left:10%;right:10%;top:0;height:46%;border-radius:0 0 50% 50%/0 0 100% 100%;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0));pointer-events:none}
+  .tab{position:relative;border-radius:24px;transition:background .25s,color .25s,box-shadow .25s,transform .18s}
+  .tab:active{transform:scale(.93)}
+  .tab[aria-current="page"]{
+    color:var(--accent);
+    background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,.22));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.2),0 8px 16px -10px var(--accent);
+  }
+}
+:root[data-theme="dark"] .tabbar{--glass-hi:rgba(255,255,255,.2);--glass-lo:rgba(255,255,255,.05);--glass-rim:rgba(255,255,255,.16)}
+:root[data-theme="dark"] .tabbar::before{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0))}
+:root[data-theme="dark"] .tab[aria-current="page"]{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06));box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 16px -10px var(--accent)}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .tabbar{--glass-hi:rgba(255,255,255,.2);--glass-lo:rgba(255,255,255,.05);--glass-rim:rgba(255,255,255,.16)}
+  :root:not([data-theme="light"]) .tabbar::before{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0))}
+  :root:not([data-theme="light"]) .tab[aria-current="page"]{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06));box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 16px -10px var(--accent)}
+}
+/* no blur available, or the person asked for less transparency: a plain solid bar */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tabbar{background:var(--surface)}}
+@media (prefers-reduced-transparency:reduce){.tabbar{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}.tabbar::before{display:none}}
+@media (prefers-reduced-motion:reduce){.tab:active{transform:none}}
 </style>
 
 </body>
