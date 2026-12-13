@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SrjQshh4je+RjZiQOsgcWi3D58g1I4k/rpcbyZiyazk='; style-src 'sha256-Y/5L3fkvBQGbbPY1y5/ig1LIBmF6xmIHVwJ66eIqq2E='; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gZki2/VkAYmh1ivaKtdPrWashJnDCPiXiIcPM97qPp0='; style-src 'sha256-Y/5L3fkvBQGbbPY1y5/ig1LIBmF6xmIHVwJ66eIqq2E='; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <title>Study Desk: a planner for students</title>
 <meta name="description" content="Study Desk is a free student planner for Windows, Mac and Android: exams, deadlines, to-dos, grades, an AI tutor, and sync between your phone and PC.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -201,7 +201,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:8px 20px}
 <div class="bar">
   <div class="wrap">
     <a class="brand" href="#top" aria-label="Study Desk, back to the top">
-      <svg viewBox="0 0 1024 1024" aria-hidden="true" focusable="false"><rect width="1024" height="1024" rx="224" fill="#2540D9"/><g transform="translate(512 512)"><path d="M-330 -190 Q-150 -240 0 -150 L0 250 Q-150 170 -330 220 Z" fill="#fff"/><path d="M330 -190 Q150 -240 0 -150 L0 250 Q150 170 330 220 Z" fill="#E8ECFD"/><path d="M-130 20 L-50 100 L120 -80" fill="none" stroke="#2540D9" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+      <svg viewBox="0 0 1024 1024" aria-hidden="true" focusable="false"><rect width="1024" height="1024" rx="175" ry="175" fill="#0B1F4A" /> <path d="M 512 188 L 535 256 L 603 279 L 535 302 L 512 370 L 489 302 L 421 279 L 489 256 Z" fill="#F5A623" /> <g fill="none" stroke="#FFFFFF" stroke-width="35" stroke-linecap="round" stroke-linejoin="round"> <path d="M 512 456 C 460 390, 360 362, 278 362 L 278 706 C 360 706, 460 734, 512 795 Z" /> <path d="M 512 456 C 564 390, 664 362, 746 362 L 746 706 C 664 706, 564 734, 512 795 Z" /> <path d="M 278 420 L 210 420 L 210 778 L 430 778 C 460 778, 482 816, 512 816" /> <path d="M 746 420 L 814 420 L 814 778 L 594 778 C 564 778, 542 816, 512 816" /> </g></svg>
       Study Desk
     </a>
     <nav aria-label="Page sections">
@@ -690,7 +690,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:8px 20px}
       const f = pick(rel.assets, m[2], repo);
       if (f) { button('mac-btns', 'mac-list', m[0], 'Download for ' + m[1], f, m[3]); macCount++; }
     }
-    const apk = pick(rel.assets, /^Study-Desk-.+-android\.apk$/, repo);
+    const apk = pick(rel.assets, /^Study[-.]Desk[-.].+\.apk$/, repo);
     if (apk) {
       apkUrl = apk.url;
       $('apk-btns').hidden = false; $('apk-list').hidden = false;
