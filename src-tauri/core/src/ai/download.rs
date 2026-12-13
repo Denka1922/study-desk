@@ -62,8 +62,15 @@ pub trait Fetch: Send + Sync {
 
 /// Trust the computer's own certificate store, like a browser does. School and company networks that inspect
 /// secure connections install their certificate there; the built-in list of the TLS library would refuse it.
+#[cfg(not(target_os = "android"))]
 pub fn platform_tls() -> ureq::tls::TlsConfig {
     ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build()
+}
+
+/// Android: the built-in list of trusted roots (see core/Cargo.toml).
+#[cfg(target_os = "android")]
+pub fn platform_tls() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::WebPki).build()
 }
 
 pub struct UreqFetch {

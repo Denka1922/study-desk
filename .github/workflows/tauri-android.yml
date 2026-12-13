@@ -1,0 +1,71 @@
+name: Tauri Android
+
+# Builds the Rust (Tauri) phone app on GitHub's machines, because the Android SDK is not needed anywhere else.
+# The result is an APK in the run's "Artifacts". It is signed with a throw-away key made for the run, so it installs
+# on a phone but is NOT a Google Play build, and it cannot update the older (Capacitor) app that was signed with another key.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [tauri-rust]
+    paths: ['src-tauri/**', 'app/**', 'scripts/prepare-tauri.js', '.github/workflows/tauri-android.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Android NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Tauri command line tool
+        run: npm install --global @tauri-apps/cli@2
+      - name: Put the page where the shell expects it
+        run: node scripts/prepare-tauri.js
+      - name: Make the Android project
+        working-directory: src-tauri
+        run: tauri android init --ci
+      - name: Use the newest Gradle
+        working-directory: src-tauri/gen/android
+        run: |
+          sed -i 's#gradle-[0-9.]*-\(bin\|all\)\.zip#gradle-8.14.3-bin.zip#' gradle/wrapper/gradle-wrapper.properties
+          cat gradle/wrapper/gradle-wrapper.properties
+      - name: Build the APK
+        working-directory: src-tauri
+        run: tauri android build --apk --target aarch64 --target armv7
+      - name: Sign with a throw-away key
+        run: |
+          APK=$(find src-tauri/gen/android -name '*release-unsigned.apk' | head -n 1)
+          echo "unsigned: $APK"
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/run.jks" -alias run -keyalg RSA -keysize 2048 -validity 3650 \
+            -storepass runkey123 -keypass runkey123 -dname "CN=Study Desk CI"
+          "$BT/zipalign" -f -p 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+          mkdir -p out
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/run.jks" --ks-pass pass:runkey123 --key-pass pass:runkey123 \
+            --out out/Study-Desk-1.1.0-android.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --verbose out/Study-Desk-1.1.0-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Study-Desk-android
+          path: out/Study-Desk-1.1.0-android.apk
+          if-no-files-found: error
