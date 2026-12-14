@@ -50,15 +50,15 @@ async function open(o = {}) {
   await page.goto(PG.url + (o.hash || '')); await page.waitForSelector('.glance, #view[data-vw]');
   return { page, ctx, errors, close: () => ctx.close() };
 }
-async function toSettings(o = {}) { const r = await open(o); await r.page.click('.side .nav-btn[data-view="settings"]'); await r.page.waitForSelector('#view[data-vw="settings"]'); return r; }
+async function toSettings(o = {}) { const r = await open(o); await r.page.click('.side .nav-btn[data-view="settings"]'); await r.page.waitForSelector('#view[data-vw="settings"]'); if (o.tab !== 'look') await r.page.click('[data-act="st-tab"][data-tab="' + (o.tab || 'storage') + '"]'); return r; }
 const tab = (page, id) => page.click('[data-act="st-tab"][data-tab="' + id + '"]');
 const text = (page, sel) => page.locator(sel).innerText();
 
-test('Settings is in the menu and opens with its five sections', async () => {
-  const { page, close, errors } = await toSettings();
+test('Settings is in the menu and opens with its eight sections, Appearance first', async () => {
+  const { page, close, errors } = await toSettings({ tab: 'look' });
   assert.strictEqual(await text(page, '#view h1'), EN['settings.title']);
   const tabs = await page.locator('[data-act="st-tab"]').allInnerTexts();
-  assert.deepStrictEqual(tabs.map(x => x.trim()), ['storage', 'performance', 'files', 'language', 'about'].map(k => EN['settings.tab.' + k]));
+  assert.deepStrictEqual(tabs.map(x => x.trim()), ['look', 'general', 'notify', 'storage', 'performance', 'files', 'language', 'about'].map(k => EN['settings.tab.' + k]));
   assert.strictEqual(await page.locator('[data-act="st-tab"][aria-pressed="true"]').count(), 1);
   assert.strictEqual(await page.locator('.side .nav-btn[data-view="settings"][aria-current="page"]').count(), 1);
   assert.deepStrictEqual(errors, []); await close();
@@ -117,7 +117,7 @@ test('download limit: a number is saved and remembered, text is refused, empty c
   assert.strictEqual(await text(page, '#st-limit-msg'), EN['st.limit.bad']);
   await page.fill('#st-limit', '5'); await page.click('[data-act="st-limit-save"]');
   assert.strictEqual(await text(page, '#st-limit-msg'), EN['st.limit.saved']);
-  await page.reload(); await page.click('.side .nav-btn[data-view="settings"]'); await page.waitForSelector('#st-limit');
+  await page.reload(); await page.click('.side .nav-btn[data-view="settings"]'); await tab(page, 'storage'); await page.waitForSelector('#st-limit');
   assert.strictEqual(await page.inputValue('#st-limit'), '5');
   await page.fill('#st-limit', ''); await page.click('[data-act="st-limit-save"]');
   assert.strictEqual(await text(page, '#st-limit-msg'), EN['st.limit.cleared']);
@@ -344,7 +344,7 @@ test('the shared buttons (Cancel, Save, Add, Close, Done) follow the language, i
 
 test('no translation key goes unused, so the language files only hold what the page needs', () => {
   const html = read('app/index.html'); const code = html.slice(0, html.indexOf('/*LANG-DATA-START*/')) + html.slice(html.indexOf('/*LANG-DATA-END*/'));
-  const dynamic = /^((ait|ail)\.lv\.|settings\.tab\.|st\.group\.|fl\.folder\.|theme\.(auto|light|dark)$|view\.(calendar|todo|grades|links)\.(title|sub)$)/;
+  const dynamic = /^((ait|ail)\.lv\.|settings\.tab\.|ap\.(bg|g)\.|nt\.(lead\d|b\.)|st\.group\.|fl\.folder\.|theme\.(auto|light|dark)$|view\.(calendar|todo|grades|links)\.(title|sub)$)/;
   const quoted = k => code.includes("'" + k + "'") || code.includes('"' + k + '"');
   // plural keys ("rel.in.one") are used through their base ("rel.in"); type names are built as 'type.' + kind
   const base = k => k.replace(/\.(zero|one|two|few|many|other)$/, '');

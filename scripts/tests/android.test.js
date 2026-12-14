@@ -19,11 +19,11 @@ test('capacitor config is the Play Store one and cannot load remote content', ()
   assert.strictEqual(c.android.allowMixedContent, false);
 });
 
-test('mobile package.json pins Capacitor 8.6.0 and Node 22', () => {
+test('mobile package.json pins Capacitor 8.6.0 (plus the local notifications plugin) and Node 22', () => {
   const p = JSON.parse(read('mobile/package.json'));
   const all = { ...p.dependencies, ...p.devDependencies };
-  assert.deepStrictEqual(Object.keys(all).sort(), ['@capacitor/android', '@capacitor/cli', '@capacitor/core']);
-  for (const v of Object.values(all)) assert.strictEqual(v, '8.6.0');
+  assert.deepStrictEqual(Object.keys(all).sort(), ['@capacitor/android', '@capacitor/cli', '@capacitor/core', '@capacitor/local-notifications']);
+  for (const [k, v] of Object.entries(all)) assert.strictEqual(v, k === '@capacitor/local-notifications' ? '8.3.1' : '8.6.0');
   assert.strictEqual(p.engines.node, '>=22');
   assert.strictEqual(p.scripts.sync, 'cap sync android');
   const lock = JSON.parse(read('mobile/package-lock.json'));

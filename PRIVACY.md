@@ -28,6 +28,8 @@ Each of these happens only when you use that feature, or when the program starts
 
 **Sync.** If you turn on Sync, your own devices exchange your planner data, encrypted, either directly on your Wi-Fi (the port `47821`) or through a relay that you deploy yourself on your own Cloudflare account. We do not run a relay and cannot read your data.
 
+**Reminders (Android).** If you turn on Reminders, the phone app asks Android for permission to show notifications and plans them on the phone itself. Nothing is sent anywhere and no internet is needed. You can switch them off in Settings, or in the phone's own settings.
+
 **Links you click.** Shortcut buttons open the websites you chose in your browser. Those sites have their own policies.
 
 **This website and feedback.** The download page is hosted on GitHub Pages and asks the GitHub API for the latest release, so GitHub sees your IP address. The report and review forms open on GitHub; what you write there is **public**, together with your GitHub name, and is covered by GitHub's policy. Please never write passwords, API keys or personal details there. Reviews are shown on the page without the writer's name, and only after the owner approves them.
