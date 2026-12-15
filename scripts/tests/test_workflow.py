@@ -44,7 +44,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(set(self.jobs), {"verify", "windows", "macos", "release", "pages"})
         self.assertEqual(self.jobs["windows"]["needs"], "verify")
         self.assertEqual(self.jobs["macos"]["needs"], "verify")
-        self.assertEqual(set(self.jobs["release"]["needs"]), {"windows", "macos"})
+        self.assertEqual(self.jobs["release"]["needs"], ["windows"])
         self.assertEqual(self.jobs["pages"]["needs"], "verify")
                 # Windows files: tags and manual runs only (not every push to main)
         self.assertIn("workflow_dispatch", self.jobs["windows"]["if"])
@@ -93,14 +93,14 @@ class Workflow(unittest.TestCase):
         self.assertIn("npm run dist", runs)
         self.assertEqual(self.jobs["verify"]["steps"][-1]["run"], "node scripts/check.js --ci")
         up = [s for s in j["steps"] if s.get("uses", "").startswith("actions/upload-artifact")][0]
-        self.assertEqual(up["with"]["path"], "desktop/dist/*.exe")
+        self.assertEqual(up["with"]["path"], "desktop/dist/Study-Desk-Setup-*.exe")
         self.assertEqual(up["with"]["if-no-files-found"], "error")
 
-    def test_macos_job_and_release_does_not_depend_on_it_succeeding(self):
+    def test_macos_job_runs_by_hand_only_and_the_release_does_not_use_it(self):
         m = self.jobs["macos"]
         self.assertEqual(m["runs-on"], "macos-latest")
-        self.assertIn("workflow_dispatch", m["if"])
-        self.assertIn("refs/tags/v", m["if"])
+        # the Release carries only the Windows Setup file, so the Mac build is started by hand
+        self.assertEqual(m["if"], "github.event_name == 'workflow_dispatch'")
         runs = "\n".join(s.get("run", "") for s in m["steps"])
         self.assertIn("node scripts/version-from-tag.js", runs)
         self.assertIn("npm ci", runs)
@@ -112,18 +112,16 @@ class Workflow(unittest.TestCase):
         self.assertIn("desktop/dist/*.dmg", up["with"]["path"])
         self.assertIn("desktop/dist/*.zip", up["with"]["path"])
         rel = self.jobs["release"]
-        # a Mac problem must not stop the Windows Release
         self.assertIn("needs.windows.result == 'success'", rel["if"])
         self.assertIn("refs/tags/v", rel["if"])
-        dl = [s for s in rel["steps"] if s.get("uses", "").startswith("actions/download-artifact") and s["with"]["name"] == "mac-files"][0]
-        self.assertIs(dl.get("continue-on-error"), True)
-        run = [s for s in rel["steps"] if "gh release create" in s.get("run", "")][0]["run"]
-        self.assertIn("Study-Desk-*-mac-*", run)
+        names = [s["with"]["name"] for s in rel["steps"] if s.get("uses", "").startswith("actions/download-artifact")]
+        self.assertEqual(names, ["windows-files"])
 
-    def test_release_needs_both_files_and_writes_checksums(self):
+    def test_release_has_the_one_setup_file_and_writes_its_checksum(self):
         run = [s for s in self.jobs["release"]["steps"] if "gh release create" in s.get("run", "")][0]["run"]
         self.assertLess(run.index("Study-Desk-Setup-*.exe"), run.index("gh release create"))
-        self.assertLess(run.index("Study-Desk-*-portable.exe"), run.index("gh release create"))
+        self.assertNotIn("portable", run)
+        self.assertNotIn("mac", run.lower())
         self.assertIn("sha256sum", run)
         self.assertIn("set -euo pipefail", run)
         # A Release created by hand in the browser must work too: attach the files instead of failing
