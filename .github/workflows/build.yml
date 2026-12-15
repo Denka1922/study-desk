@@ -57,11 +57,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-files
-          path: desktop/dist/*.exe
+          path: desktop/dist/Study-Desk-Setup-*.exe
           if-no-files-found: error
 
   macos:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'workflow_dispatch'
     needs: verify
     runs-on: macos-latest
     permissions:
@@ -103,7 +103,7 @@ jobs:
 
   release:
     if: ${{ !cancelled() && needs.windows.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
-    needs: [windows, macos]
+    needs: [windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -111,11 +111,6 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: windows-files
-          path: files
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        continue-on-error: true
-        with:
-          name: mac-files
           path: files
       - name: Create the Release
         env:
@@ -126,22 +121,19 @@ jobs:
           set -euo pipefail
           cd files
           ls Study-Desk-Setup-*.exe
-          ls Study-Desk-*-portable.exe
-          shopt -s nullglob
-          MAC=(Study-Desk-*-mac-*)
           {
-            echo "SHA-256 checksums (compare with the file you downloaded):"
+            echo "SHA-256 checksum (compare with the file you downloaded):"
             echo
             echo '```'
-            sha256sum Study-Desk-Setup-*.exe Study-Desk-*-portable.exe "${MAC[@]}"
+            sha256sum Study-Desk-Setup-*.exe
             echo '```'
           } > ../notes.md
           if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
             # a Release made by hand in the browser already exists: attach the files to it
-            gh release upload "$TAG" Study-Desk-Setup-*.exe Study-Desk-*-portable.exe "${MAC[@]}" --repo "$REPO" --clobber
+            gh release upload "$TAG" Study-Desk-Setup-*.exe --repo "$REPO" --clobber
             gh release edit "$TAG" --repo "$REPO" --notes-file ../notes.md
           else
-            gh release create "$TAG" Study-Desk-Setup-*.exe Study-Desk-*-portable.exe "${MAC[@]}" \
+            gh release create "$TAG" Study-Desk-Setup-*.exe \
               --repo "$REPO" --title "Study Desk $TAG" --notes-file ../notes.md
           fi
 
