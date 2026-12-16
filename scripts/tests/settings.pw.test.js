@@ -50,15 +50,16 @@ async function open(o = {}) {
   await page.goto(PG.url + (o.hash || '')); await page.waitForSelector('.glance, #view[data-vw]');
   return { page, ctx, errors, close: () => ctx.close() };
 }
-async function toSettings(o = {}) { const r = await open(o); await r.page.click('.side .nav-btn[data-view="settings"]'); await r.page.waitForSelector('#view[data-vw="settings"]'); if (o.tab !== 'look') await r.page.click('[data-act="st-tab"][data-tab="' + (o.tab || 'storage') + '"]'); return r; }
-const tab = (page, id) => page.click('[data-act="st-tab"][data-tab="' + id + '"]');
+async function toSettings(o = {}) { const r = await open(o); await r.page.click('.side .nav-btn[data-view="settings"]'); await r.page.waitForSelector('#view[data-vw="settings"]'); if (o.tab !== 'look') await r.page.click('[data-act="st-tab"][data-tab="' + (o.tab || 'general') + '"]'); return r; }
+/* storage, files and language now live together in General */
+const tab = (page, id) => page.click('[data-act="st-tab"][data-tab="' + ({ storage: 'general', files: 'general', language: 'general' }[id] || id) + '"]');
 const text = (page, sel) => page.locator(sel).innerText();
 
-test('Settings is in the menu and opens with its eight sections, Appearance first', async () => {
+test('Settings is in the menu and opens with its four sections, Appearance first', async () => {
   const { page, close, errors } = await toSettings({ tab: 'look' });
   assert.strictEqual(await text(page, '#view h1'), EN['settings.title']);
   const tabs = await page.locator('[data-act="st-tab"]').allInnerTexts();
-  assert.deepStrictEqual(tabs.map(x => x.trim()), ['look', 'general', 'notify', 'storage', 'performance', 'files', 'language', 'about'].map(k => EN['settings.tab.' + k]));
+  assert.deepStrictEqual(tabs.map(x => x.trim()), ['look', 'general', 'notify', 'performance'].map(k => EN['settings.tab.' + k]));
   assert.strictEqual(await page.locator('[data-act="st-tab"][aria-pressed="true"]').count(), 1);
   assert.strictEqual(await page.locator('.side .nav-btn[data-view="settings"][aria-current="page"]').count(), 1);
   assert.deepStrictEqual(errors, []); await close();
@@ -107,7 +108,7 @@ test('Storage says so when nothing is downloaded, and when the app cannot read i
   await a.page.evaluate(() => { window.__set.fail.storage = 'secret C:\\Users\\x'; });
   await tab(a.page, 'files'); await tab(a.page, 'storage'); await a.page.waitForSelector('#st-note');
   assert.strictEqual(await text(a.page, '#st-note'), EN['st.error']);
-  assert.ok(!/secret|Users/.test(await a.page.content().then(h => h.replace(/<script[\s\S]*?<\/script>/g, ''))));
+  assert.ok(!/secret|C:\\Users\\x/.test(await a.page.content().then(h => h.replace(/<script[\s\S]*?<\/script>/g, ''))), 'the error text from the app is never shown');
   await a.close();
 });
 
@@ -202,15 +203,12 @@ test('Study Desk files: version, computer, four folders with sizes, and a button
   await close();
 });
 
-test('without the desktop app (the phone), the three desktop sections say so, start no readings, and Language and About still work', async () => {
+test('without the desktop app (the phone), Performance says so, General shows no storage or files, and Language still works', async () => {
   const { page, close } = await toSettings({ bridge: false, width: 390, height: 800 }).catch(async () => { const r = await open({ bridge: false, width: 390 }); await r.page.click('#settings-top'); await r.page.waitForSelector('#view[data-vw="settings"]'); return r; });
-  for (const [id, key] of [['storage', 'st.desktopOnly'], ['performance', 'pf.desktopOnly'], ['files', 'fl.desktopOnly']]) {
-    await tab(page, id); assert.strictEqual(await text(page, '#st-note'), EN[key], id);
-    assert.strictEqual(await page.locator('.st-item, .st-meter, .st-folder').count(), 0);
-  }
-  await tab(page, 'language'); assert.ok(await page.locator('#st-lang').isVisible());
-  await tab(page, 'about'); assert.ok(await page.locator('#st-gh').isVisible());
-  assert.match(await page.locator('#st-rel').getAttribute('href'), /\/releases\/latest$/);
+  await tab(page, 'performance'); assert.strictEqual(await text(page, '#st-note'), EN['pf.desktopOnly']);
+  assert.strictEqual(await page.locator('.st-item, .st-meter, .st-folder').count(), 0);
+  await tab(page, 'general'); assert.ok(await page.locator('#st-lang').isVisible());
+  assert.strictEqual(await page.locator('.st-item, .st-folder, #st-note, #st-limit').count(), 0);
   assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   await close();
 });
@@ -267,7 +265,7 @@ test('Arabic and Urdu read right to left, and nothing runs off the screen in any
     for (const l of LIST) {
       await tab(page, 'language'); await page.selectOption('#st-lang', l.code);
       assert.strictEqual(await page.evaluate(() => document.documentElement.dir), l.dir, l.code);
-      for (const id of ['storage', 'performance', 'files', 'language', 'about']) {
+      for (const id of ['look', 'general', 'notify', 'performance']) {
         await tab(page, id); await page.waitForTimeout(30);
         const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         assert.ok(over <= 0, l.code + ' ' + id + ' at ' + width + 'px is ' + over + 'px too wide');
@@ -277,33 +275,10 @@ test('Arabic and Urdu read right to left, and nothing runs off the screen in any
   }
 });
 
-test('About: links to this build\'s GitHub page, the release of this version, updates, problems and privacy', async () => {
-  const { page, close } = await toSettings(); await tab(page, 'about'); await page.waitForSelector('#st-gh');
-  const repo = await page.locator('#st-gh').getAttribute('href');
-  assert.match(repo, /^https:\/\/github\.com\/[^/]+\/[^/]+$/);
-  assert.strictEqual(await page.locator('#st-rel').getAttribute('href'), repo + '/releases/tag/v1.2.3');
-  assert.strictEqual(await page.locator('#st-upd').getAttribute('href'), repo + '/releases/latest');
-  assert.strictEqual(await page.locator('#st-issues').getAttribute('href'), repo + '/issues');
-  assert.strictEqual(await page.locator('#st-priv').getAttribute('href'), repo + '/blob/main/PRIVACY.md');
-  for (const id of ['gh', 'rel', 'upd', 'issues', 'priv']) { const a = page.locator('#st-' + id); assert.strictEqual(await a.getAttribute('target'), '_blank'); assert.match(await a.getAttribute('rel'), /noopener/); }
-  assert.match(await text(page, '#st-about-version'), /1\.2\.3/);
-  await close();
-});
-
-test('"Copy details for a bug report" copies the version and kind of computer, and no names or folders', async () => {
-  const { page, close } = await toSettings(); await tab(page, 'about'); await page.waitForSelector('[data-act="st-copy"]');
-  await page.click('[data-act="st-copy"]'); await page.waitForSelector('#st-copy-msg');
-  const clip = await page.evaluate(() => window.__clip[0]);
-  assert.match(clip, /Study Desk 1\.2\.3/); assert.match(clip, /win32/); assert.match(clip, /16 GB/); assert.match(clip, /Test GPU/);
-  assert.ok(!/someone|Users|AppData|C:\\|\/home\//.test(clip), clip);
-  assert.strictEqual(await text(page, '#st-copy-msg'), EN['ab.copied']);
-  await close();
-});
-
-test('if copying is refused, the same text is shown to select by hand', async () => {
-  const { page, close } = await toSettings({ pre: 'Object.defineProperty(navigator,"clipboard",{value:{writeText:function(){return Promise.reject(new Error("no"));}},configurable:true});' });
-  await tab(page, 'about'); await page.click('[data-act="st-copy"]'); await page.waitForSelector('#st-diag');
-  assert.match(await text(page, '#st-diag'), /Study Desk 1\.2\.3/); assert.strictEqual(await text(page, '#st-copy-msg'), EN['ab.copyFailed']);
+test('there is no About section any more, the version stays in the menu', async () => {
+  const { page, close } = await toSettings({ tab: 'look' });
+  assert.strictEqual(await page.locator('[data-act="st-tab"][data-tab="about"], #st-gh, [data-act="st-copy"]').count(), 0);
+  assert.strictEqual(await page.locator('.side .side-foot .app-ver').innerText(), EN['ab.version'].replace('{v}', JSON.parse(read('mobile/version.json')).versionName));
   await close();
 });
 
@@ -344,7 +319,7 @@ test('the shared buttons (Cancel, Save, Add, Close, Done) follow the language, i
 
 test('no translation key goes unused, so the language files only hold what the page needs', () => {
   const html = read('app/index.html'); const code = html.slice(0, html.indexOf('/*LANG-DATA-START*/')) + html.slice(html.indexOf('/*LANG-DATA-END*/'));
-  const dynamic = /^((ait|ail)\.lv\.|settings\.tab\.|ap\.(bg|g)\.|nt\.(lead\d|b\.)|st\.group\.|fl\.folder\.|theme\.(auto|light|dark)$|view\.(calendar|todo|grades|links)\.(title|sub)$)/;
+  const dynamic = /^((ait|ail)\.lv\.|settings\.tab\.|ap\.(bg|g|round)\.|nt\.(lead\d|b\.)|st\.group\.|fl\.folder\.|theme\.(auto|light|dark)$|view\.(calendar|todo|grades|links)\.(title|sub)$)/;
   const quoted = k => code.includes("'" + k + "'") || code.includes('"' + k + '"');
   // plural keys ("rel.in.one") are used through their base ("rel.in"); type names are built as 'type.' + kind
   const base = k => k.replace(/\.(zero|one|two|few|many|other)$/, '');

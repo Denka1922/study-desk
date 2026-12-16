@@ -150,14 +150,14 @@ L12. Press **Remove** on the listener: the microphone button goes away.
 L13. Android: there is no microphone button and nothing is asked.
 L14. Mac only: if the listener does not start, note the message on the card and tell us.
 
-## M. Settings (Windows and Mac program; the language and About tabs also work on Android)
+## M. Settings (Windows and Mac program; Appearance, General (days and language) and Notifications also work on Android)
 These need a real computer: the automatic tests use a pretend one.
-M1. Open **Settings** in the menu. Storage lists what you downloaded (AI models, engine, voices, listening). The total matches what Windows Explorer or Finder shows for the AI and voice folders, roughly.
+M1. Open **Settings** in the menu, then **General**. Storage lists what you downloaded (AI models, engine, voices, listening). The total matches what Windows Explorer or Finder shows for the AI and voice folders, roughly.
 M2. Press **Remove** on a voice, then **Yes, remove**. The size drops, the voice is gone from **Voices and listening**, and your calendar and grades are untouched.
 M3. Set a **Download limit** a little above what you use, then try to download a big model in the AI Tutor: it must refuse with a clear message and download nothing. Clear the limit: the download works again.
 M4. **Performance:** the memory and processor bars move while you open a heavy page or start the AI. Compare with Task Manager (Windows) or Activity Monitor (Mac); they should be close.
 M5. **Graphics (GPU):** on Windows with an NVIDIA, AMD or Intel card the bar moves while the AI runs (it follows the "GPU engine" counters, like Task Manager). On a Mac it says Mac does not let apps read graphics usage. This is the part that could not be tested before release: write down which card you tried.
 M6. **Study Desk files:** each **Open folder** button opens the right folder in Explorer or Finder.
 M7. **Language:** pick Turkish, then Arabic. Menus, Settings, Overview, Calendar, To-Do, Grades, Shortcuts, the add windows, the banner and the status line all change, with dates in that language; Arabic reads right to left and nothing runs off the screen. Reload: the choice is remembered. Open the AI Tutor: setup, new course, lessons, quiz, exam, usage line (and, on the desktop app, Local AI, CLI and voice) are in that language too. Only the Sync window and texts supplied by the desktop program (model descriptions, install text, error messages) stay English.
-M8. **About:** the GitHub page, release notes and Report a problem links open in the browser. **Copy details for a bug report** copies text with the version and device kind and nothing personal.
-M9. Android: Settings shows the gear button at the top, the Language and About tabs work, and Storage, Performance and Files say they are for the Windows and Mac program.
+M8. **Appearance:** pick a dark background colour: the menu boxes turn light. Pick a light one: they turn dark. Change the theme, accent colour, interface size (computer only), corners and Animations: each one applies at once and survives a restart. The light that followed the mouse is gone.
+M9. Android: Settings shows the gear button at the top, Appearance, General (days and language) and Notifications work, and Performance says it is for the Windows and Mac program. There is no Storage or Files part in General on the phone.

@@ -72,7 +72,7 @@ test('the text on the page switches the moment another language is chosen', asyn
   await page.goto(PG.url); await page.waitForSelector('#view[data-vw]');
   await page.click('.side .nav-btn[data-view="todo"]'); await page.waitForSelector('#view[data-vw="todo"]');
   const before = await page.locator('#view').innerText();
-  await page.click('.side .nav-btn[data-view="settings"]'); await page.click('[data-act="st-tab"][data-tab="language"]');
+  await page.click('.side .nav-btn[data-view="settings"]'); await page.click('[data-act="st-tab"][data-tab="general"]');
   await page.selectOption('#st-lang', 'tr');
   await page.click('.side .nav-btn[data-view="todo"]'); await page.waitForSelector('#view[data-vw="todo"]');
   const after = await page.locator('#view').innerText();

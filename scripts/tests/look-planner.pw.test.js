@@ -93,19 +93,81 @@ test('background: a colour, a preset gradient and two custom colours, kept after
   assert.deepStrictEqual(errors, []); await close();
 });
 
-test('text stays readable on every background: the colour is mixed into the page colour, never replaces it', async () => {
+const lum = (page, expr) => page.evaluate(e => {
+  const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); cx.canvas.width = cx.canvas.height = 1;
+  const rgb = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const L = m => { const c = m.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  return L(rgb(eval(e)));
+}, expr);
+const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+test('text stays readable on every background: bare headings follow the background, cards keep their own colours', async () => {
   const { page, close } = await open();
-  await toSettings(page, 'look'); await page.click('[data-act="lk-bg"][data-v="color"]'); await page.fill('#lk-color', '#000000');
-  await page.fill('#lk-strength', '70');
-  const ratio = await page.evaluate(() => {
-    const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); cx.canvas.width = cx.canvas.height = 1;
-    const rgb = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
-    const L = m => { const c = m.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-    const bg = L(rgb(getComputedStyle(document.body).backgroundColor)), f = c => { const l = L(rgb(c)); return (Math.max(bg, l) + 0.05) / (Math.min(bg, l) + 0.05); };
-    return { ink: f(getComputedStyle(document.body).color), muted: f(getComputedStyle(document.documentElement).getPropertyValue('--muted').trim()) };
-  });
-  assert.ok(ratio.ink >= 7 && ratio.muted >= 3, JSON.stringify(ratio));
+  await toSettings(page, 'look'); await page.click('[data-act="lk-bg"][data-v="color"]');
+  for (const [col, theme] of [['#000000', 'light'], ['#FFFFFF', 'light'], ['#000000', 'dark'], ['#FFFFFF', 'dark']]) {
+    await page.evaluate(t => { localStorage.setItem('sd-theme', t); }, theme);
+    await page.click('[data-act="lk-theme"][data-v="' + theme + '"]');
+    await page.fill('#lk-color', col); await page.fill('#lk-strength', '70');
+    const bg = await lum(page, 'getComputedStyle(document.body).backgroundColor');
+    const h1 = await lum(page, 'getComputedStyle(document.querySelector("#view h1")).color');
+    assert.ok(contrast(bg, h1) >= 7, col + ' ' + theme + ' heading ' + contrast(bg, h1));
+    const ink = await lum(page, 'getComputedStyle(document.querySelector(".panel")).color'), sur = await lum(page, 'getComputedStyle(document.querySelector(".panel")).backgroundColor');
+    assert.ok(contrast(sur, ink) >= 7, 'card text ' + contrast(sur, ink));
+  }
   await close();
+});
+
+test('menu boxes take the opposite tone of the background: dark background, light menu; light background, dark menu', async () => {
+  const { page, close } = await open();
+  const menu = () => page.evaluate(() => ({ m: document.documentElement.getAttribute('data-menu'), t: document.documentElement.getAttribute('data-bgtone') }));
+  const side = () => lum(page, 'getComputedStyle(document.querySelector(".side")).color');
+  assert.deepStrictEqual(await menu(), { m: null, t: null });
+  await toSettings(page, 'look'); await page.click('[data-act="lk-bg"][data-v="color"]');
+  await page.fill('#lk-color', '#0B1F4A'); await page.fill('#lk-strength', '70');
+  assert.deepStrictEqual(await menu(), { m: 'light', t: 'dark' });
+  assert.ok(await side() < 0.2, 'light menu has dark text');
+  assert.ok(await lum(page, 'getComputedStyle(document.querySelector(".tabbar")).getPropertyValue("--surface")') > 0.8, 'menu surface is light');
+  await page.fill('#lk-color', '#FFE8A3');
+  assert.deepStrictEqual(await menu(), { m: 'dark', t: 'light' });
+  assert.ok(await side() > 0.5, 'dark menu has light text');
+  assert.ok(await lum(page, 'getComputedStyle(document.querySelector(".tabbar")).getPropertyValue("--surface")') < 0.05, 'menu surface is dark');
+  await page.click('[data-act="lk-bg"][data-v="default"]');
+  assert.deepStrictEqual(await menu(), { m: null, t: null });
+  await close();
+});
+
+test('the pointer no longer drags a light across the cards', async () => {
+  const { page, close } = await open();
+  assert.ok(!/spotlight|--mx|radial-gradient\(280px/.test(read('app/index.html')));
+  await page.mouse.move(400, 400); await page.mouse.move(420, 430); await page.waitForTimeout(300);
+  assert.strictEqual(await page.evaluate(() => !!document.querySelector('[style*="--mx"]')), false);
+  await close();
+});
+
+test('Appearance has theme, accent colour, interface size, corners and animations; each one applies at once and reset undoes them', async () => {
+  const { page, close, errors } = await open();
+  await toSettings(page, 'look');
+  const root = a => page.getAttribute('html', a);
+  await page.click('[data-act="lk-theme"][data-v="dark"]'); assert.strictEqual(await root('data-theme'), 'dark');
+  await page.click('[data-act="lk-theme"][data-v="auto"]'); assert.strictEqual(await root('data-theme'), null);
+  await page.click('[data-act="lk-accent"][data-v="#D6336C"]');
+  assert.strictEqual(await page.evaluate(() => document.documentElement.style.getPropertyValue('--accent').toUpperCase()), '#D6336C');
+  await page.fill('#lk-accent', '#0b8f63'); assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('sd-prefs-v1')).accent), '#0B8F63');
+  await page.click('[data-act="lk-size"][data-v="125"]');
+  assert.strictEqual(await page.evaluate(() => document.documentElement.style.zoom), '1.25');
+  assert.strictEqual(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true);
+  await page.click('[data-act="lk-round"][data-v="sharp"]');
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.panel')).borderTopLeftRadius), '8px');
+  await page.click('[data-act="lk-round"][data-v="round"]');
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.panel')).borderTopLeftRadius), '30px');
+  await page.uncheck('#lk-motion'); assert.strictEqual(await root('data-motion'), 'off');
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.btn')).transitionDuration), '0s');
+  await page.reload(); await page.waitForSelector('#view[data-vw]');
+  assert.strictEqual(await root('data-motion'), 'off'); assert.strictEqual(await root('data-round'), 'round');
+  await toSettings(page, 'look'); await page.click('[data-act="lk-reset"]');
+  for (const a of ['data-motion', 'data-round']) assert.strictEqual(await root(a), null, a);
+  assert.deepStrictEqual(await page.evaluate(() => [document.documentElement.style.zoom, document.documentElement.style.getPropertyValue('--accent')]), ['', '']);
+  assert.deepStrictEqual(errors, []); await close();
 });
 
 test('"Coming up" shows as many days as chosen, from 1 to 30', async () => {
