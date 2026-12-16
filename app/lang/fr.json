@@ -529,6 +529,7 @@
   "ap.round.round": "Arrondis",
   "ap.motion": "Animations",
   "ap.motionHint": "Désactivez-les pour une appli plus calme. Le réglage « réduire les animations » de votre appareil est toujours respecté.",
+  "ap.display": "Affichage",
   "gn.title": "Général",
   "gn.sub": "Comment le planificateur affiche vos éléments.",
   "gn.range": "Jours affichés dans « À venir » : {n}",

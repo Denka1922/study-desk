@@ -529,6 +529,7 @@
   "ap.round.round": "Arredondados",
   "ap.motion": "Animações",
   "ap.motionHint": "Desative para um app mais calmo. A configuração de reduzir movimento do seu dispositivo é sempre respeitada.",
+  "ap.display": "Exibição",
   "gn.title": "Geral",
   "gn.sub": "Como o planejador mostra suas coisas.",
   "gn.range": "Dias mostrados em “Próximos”: {n}",

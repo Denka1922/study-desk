@@ -101,39 +101,61 @@ const lum = (page, expr) => page.evaluate(e => {
 }, expr);
 const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-test('text stays readable on every background: bare headings follow the background, cards keep their own colours', async () => {
+test('menu and page follow the theme whatever background is chosen: the colour only tints, and text stays readable', async () => {
   const { page, close } = await open();
   await toSettings(page, 'look'); await page.click('[data-act="lk-bg"][data-v="color"]');
-  for (const [col, theme] of [['#000000', 'light'], ['#FFFFFF', 'light'], ['#000000', 'dark'], ['#FFFFFF', 'dark']]) {
-    await page.evaluate(t => { localStorage.setItem('sd-theme', t); }, theme);
+  const tone = sel => lum(page, 'getComputedStyle(document.querySelector("' + sel + '")).backgroundColor');
+  for (const theme of ['light', 'dark']) {
     await page.click('[data-act="lk-theme"][data-v="' + theme + '"]');
-    await page.fill('#lk-color', col); await page.fill('#lk-strength', '70');
-    const bg = await lum(page, 'getComputedStyle(document.body).backgroundColor');
-    const h1 = await lum(page, 'getComputedStyle(document.querySelector("#view h1")).color');
-    assert.ok(contrast(bg, h1) >= 7, col + ' ' + theme + ' heading ' + contrast(bg, h1));
-    const ink = await lum(page, 'getComputedStyle(document.querySelector(".panel")).color'), sur = await lum(page, 'getComputedStyle(document.querySelector(".panel")).backgroundColor');
-    assert.ok(contrast(sur, ink) >= 7, 'card text ' + contrast(sur, ink));
+    for (const col of ['#000000', '#FFFFFF', '#0B1F4A', '#FFE8A3']) {
+      await page.fill('#lk-color', col); await page.fill('#lk-strength', '70');
+      const bg = await lum(page, 'getComputedStyle(document.body).backgroundColor');
+      assert.strictEqual(bg > 0.179, theme === 'light', theme + ' page with ' + col + ' keeps the tone of the theme');
+      const ink = await lum(page, 'getComputedStyle(document.body).color');
+      assert.ok(contrast(bg, ink) >= 4.5, theme + ' ' + col + ' text ' + contrast(bg, ink));
+      const side = await lum(page, 'getComputedStyle(document.querySelector(".side")).color');
+      assert.strictEqual(side > 0.179, theme === 'dark', theme + ' menu text matches the theme');
+      assert.strictEqual(await page.getAttribute('html', 'data-menu'), null);
+    }
   }
   await close();
 });
 
-test('menu boxes take the opposite tone of the background: dark background, light menu; light background, dark menu', async () => {
+test('the dark theme uses #252525 for its black, and the light theme uses it for its text', async () => {
   const { page, close } = await open();
-  const menu = () => page.evaluate(() => ({ m: document.documentElement.getAttribute('data-menu'), t: document.documentElement.getAttribute('data-bgtone') }));
-  const side = () => lum(page, 'getComputedStyle(document.querySelector(".side")).color');
-  assert.deepStrictEqual(await menu(), { m: null, t: null });
-  await toSettings(page, 'look'); await page.click('[data-act="lk-bg"][data-v="color"]');
-  await page.fill('#lk-color', '#0B1F4A'); await page.fill('#lk-strength', '70');
-  assert.deepStrictEqual(await menu(), { m: 'light', t: 'dark' });
-  assert.ok(await side() < 0.2, 'light menu has dark text');
-  assert.ok(await lum(page, 'getComputedStyle(document.querySelector(".tabbar")).getPropertyValue("--surface")') > 0.8, 'menu surface is light');
-  await page.fill('#lk-color', '#FFE8A3');
-  assert.deepStrictEqual(await menu(), { m: 'dark', t: 'light' });
-  assert.ok(await side() > 0.5, 'dark menu has light text');
-  assert.ok(await lum(page, 'getComputedStyle(document.querySelector(".tabbar")).getPropertyValue("--surface")') < 0.05, 'menu surface is dark');
-  await page.click('[data-act="lk-bg"][data-v="default"]');
-  assert.deepStrictEqual(await menu(), { m: null, t: null });
+  await page.evaluate(() => { localStorage.setItem('sd-theme', 'dark'); }); await page.reload(); await page.waitForSelector('.glance');
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toUpperCase()), '#252525');
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(37, 37, 37)');
+  await page.evaluate(() => { localStorage.setItem('sd-theme', 'light'); }); await page.reload(); await page.waitForSelector('.glance');
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.body).color), 'rgb(37, 37, 37)');
+  const html = read('app/index.html'); assert.ok(!/#11141B|#171A23|#0E1220/i.test(html), 'the old blue-black values are gone');
   await close();
+});
+
+test('the theme button is a sun, a moon or a half circle, and still says the mode to screen readers', async () => {
+  const { page, close } = await open();
+  const icon = () => page.evaluate(() => document.querySelector('#theme-side use').getAttribute('href'));
+  assert.strictEqual(await page.evaluate(() => document.querySelector('#theme-side').textContent.trim()), '');
+  assert.strictEqual(await icon(), '#i-auto');
+  await page.click('#theme-side'); assert.strictEqual(await icon(), '#i-sun');
+  assert.match(await page.getAttribute('#theme-side', 'aria-label'), /Light/);
+  await page.click('#theme-side'); assert.strictEqual(await icon(), '#i-moon');
+  await close();
+});
+
+test('Settings has a section list beside the cards (a row on a phone), and the version at the bottom right', async () => {
+  const { page, close } = await open();
+  await toSettings(page, 'look');
+  const box = await page.evaluate(() => { const n = document.querySelector('.st-nav').getBoundingClientRect(), p = document.querySelector('#st-panel').getBoundingClientRect(); return { nl: n.left, nr: n.right, pl: p.left, nt: n.top, pt: p.top }; });
+  assert.ok(box.nr <= box.pl + 1 && Math.abs(box.nt - box.pt) < 8, JSON.stringify(box));
+  assert.strictEqual((await page.locator('#st-panel .st-card').count()), 3);
+  assert.strictEqual(await page.locator('.st-ver').innerText(), EN['ab.version'].replace('{v}', JSON.parse(read('mobile/version.json')).versionName));
+  await close();
+  const m = await open({ width: 390, height: 800 });
+  await m.page.click('#settings-top'); await m.page.waitForSelector('#view[data-vw="settings"]');
+  const mb = await m.page.evaluate(() => { const n = document.querySelector('.st-nav').getBoundingClientRect(), p = document.querySelector('#st-panel').getBoundingClientRect(); return { nb: n.bottom, pt: p.top, over: document.documentElement.scrollWidth - innerWidth }; });
+  assert.ok(mb.nb <= mb.pt + 1 && mb.over <= 0, JSON.stringify(mb));
+  await m.close();
 });
 
 test('the pointer no longer drags a light across the cards', async () => {

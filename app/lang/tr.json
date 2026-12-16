@@ -529,6 +529,7 @@
   "ap.round.round": "Yuvarlak",
   "ap.motion": "Animasyonlar",
   "ap.motionHint": "Daha sakin bir uygulama için kapat. Cihazının “hareketi azalt” ayarına her zaman uyulur.",
+  "ap.display": "Görüntü",
   "gn.title": "Genel",
   "gn.sub": "Planlayıcı işlerini nasıl gösterir.",
   "gn.range": "“Yaklaşanlar”da gösterilen gün: {n}",

@@ -232,7 +232,7 @@ test('choosing a language changes the menu, the buttons, the page language and i
   assert.strictEqual(await text(page, '#view h1'), tr['settings.title']);
   assert.strictEqual((await text(page, '.side .nav-btn[data-view="overview"]')).trim(), tr['nav.overview']);
   assert.strictEqual((await text(page, '.side .nav-btn[data-view="settings"]')).trim(), tr['nav.settings']);
-  assert.strictEqual((await text(page, '#theme-side')).trim(), tr['theme.label'].replace('{mode}', tr['theme.auto']));
+  assert.strictEqual(await page.getAttribute('#theme-side', 'aria-label'), tr['theme.label'].replace('{mode}', tr['theme.auto']));
   assert.strictEqual(await page.locator('#st-lang').inputValue(), 'tr');
   await page.reload(); await page.waitForSelector('#view[data-vw]');
   assert.strictEqual((await text(page, '.side .nav-btn[data-view="overview"]')).trim(), tr['nav.overview']);
@@ -245,7 +245,7 @@ test('choosing a language changes the menu, the buttons, the page language and i
 test('the theme button keeps working in every language', async () => {
   const { page, close } = await toSettings(); await tab(page, 'language'); await page.selectOption('#st-lang', 'de');
   await page.click('#theme-side'); const de = T('de');
-  assert.strictEqual((await text(page, '#theme-side')).trim(), de['theme.label'].replace('{mode}', de['theme.light']));
+  assert.strictEqual(await page.getAttribute('#theme-side', 'aria-label'), de['theme.label'].replace('{mode}', de['theme.light']));
   await close();
 });
 

@@ -529,6 +529,7 @@
   "ap.round.round": "圆润",
   "ap.motion": "动画",
   "ap.motionHint": "关闭后界面更安静。始终遵循设备的“减少动态效果”设置。",
+  "ap.display": "显示",
   "gn.title": "常规",
   "gn.sub": "计划表如何显示你的事项。",
   "gn.range": "“即将到来”显示的天数：{n}",

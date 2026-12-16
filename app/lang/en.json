@@ -529,6 +529,7 @@
   "ap.round.round": "Round",
   "ap.motion": "Animations",
   "ap.motionHint": "Turn off for a calmer app. Your device's reduce-motion setting is always respected.",
+  "ap.display": "Display",
   "gn.title": "General",
   "gn.sub": "How the planner shows your things.",
   "gn.range": "Days shown in “Coming up”: {n}",
