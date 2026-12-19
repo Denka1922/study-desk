@@ -1,10 +1,10 @@
-//! The planner screens (stage 2): Overview, Calendar, To-Do and Grades. They only show `model::State` and call its
+//! The planner screens: Overview, Calendar, To-Do, Grades and Shortcuts. They only show `model::State` and call its
 //! methods; every rule (checks, sorting, counting) lives in model.rs where it is tested.
 
-use crate::app::seg;
+use crate::app::{seg, swatches};
 use crate::i18n;
 use crate::model::{self, diff_days, month_cells, parts, shift_month, NewItem, State};
-use crate::prefs::Prefs;
+use crate::prefs::{Prefs, COLORS};
 use leptos::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -13,17 +13,19 @@ pub enum Page {
     Calendar,
     Todo,
     Grades,
+    Links,
     Settings,
 }
 
 impl Page {
-    pub const ALL: [Page; 5] = [Page::Overview, Page::Calendar, Page::Todo, Page::Grades, Page::Settings];
+    pub const ALL: [Page; 6] = [Page::Overview, Page::Calendar, Page::Todo, Page::Grades, Page::Links, Page::Settings];
     pub fn key(self) -> &'static str {
         match self {
             Page::Overview => "nav.overview",
             Page::Calendar => "nav.calendar",
             Page::Todo => "nav.todo",
             Page::Grades => "nav.grades",
+            Page::Links => "nav.shortcuts",
             Page::Settings => "nav.settings",
         }
     }
@@ -40,6 +42,8 @@ pub struct Ctx {
     pub sel: RwSignal<String>,
     /// the month shown in the calendar
     pub month: RwSignal<(i64, u32)>,
+    /// the id of the item being edited, if any
+    pub edit: RwSignal<Option<String>>,
 }
 
 // ---------- the browser's clock and number/date formatting ----------
@@ -126,9 +130,16 @@ fn stat(k: String, v: String, n: String) -> impl IntoView {
     }
 }
 
-fn pill(c: Ctx, kind: &str) -> impl IntoView {
-    let (cls, label) = (format!("pill k-{kind}"), c.t(&format!("type.{kind}")));
-    view! { <span class=cls>{label}</span> }
+/// The kind of an item, or its group's name and colour when it has a group.
+fn pill(c: Ctx, kind: &str, group: &str) -> impl IntoView {
+    let g = c.state.get().groups.into_iter().find(|g| g.id == group);
+    match g {
+        Some(g) => view! { <span class="pill" style=format!("--k:{}", g.color)>{g.name}</span> }.into_any(),
+        None => {
+            let (cls, label) = (format!("pill k-{kind}"), c.t(&format!("type.{kind}")));
+            view! { <span class=cls>{label}</span> }.into_any()
+        }
+    }
 }
 
 fn bubble(c: Ctx, id: String, title: String, done: bool) -> impl IntoView {
@@ -144,17 +155,24 @@ fn bubble(c: Ctx, id: String, title: String, done: bool) -> impl IntoView {
     }
 }
 
-/// "Delete" that asks once ("Delete? Yes / No") before it removes the item.
-fn delete_ctl(c: Ctx, confirm: RwSignal<Option<String>>, id: String, is_task: bool, name: String) -> impl IntoView {
-    let (id2, id3) = (id.clone(), id.clone());
+fn edit_btn(c: Ctx, id: String) -> impl IntoView {
+    view! {
+        <button type="button" class="btn small quiet" on:click=move |_| c.edit.set(Some(id.clone()))>
+            {c.t("cal.edit")}
+        </button>
+    }
+}
+
+/// "Delete" that asks once ("Delete? Yes / No") before it removes the item. `remove` does the removing.
+fn delete_ctl(c: Ctx, confirm: RwSignal<Option<String>>, id: String, name: String, remove: impl Fn() + Clone + Send + Sync + 'static) -> impl IntoView {
     move || {
-        let (id, id2, id3) = (id.clone(), id2.clone(), id3.clone());
+        let (id, remove, id2) = (id.clone(), remove.clone(), id.clone());
         if confirm.get().as_deref() == Some(id.as_str()) {
             view! {
                 <span class="ask">
                     {c.t("td.deleteQ")}
                     <button type="button" class="btn small danger" on:click=move |_| {
-                        c.change(|s| if is_task { s.delete_task(&id2) } else { s.delete_event(&id2) });
+                        remove();
                         confirm.set(None);
                     }>{c.t("td.yes")}</button>
                     <button type="button" class="btn small" on:click=move |_| confirm.set(None)>{c.t("td.no")}</button>
@@ -164,13 +182,18 @@ fn delete_ctl(c: Ctx, confirm: RwSignal<Option<String>>, id: String, is_task: bo
         } else {
             let label = c.tv("td.deleteAria", &[("name", &name)]);
             view! {
-                <button type="button" class="btn small quiet" aria-label=label on:click=move |_| confirm.set(Some(id3.clone()))>
+                <button type="button" class="btn small quiet" aria-label=label on:click=move |_| confirm.set(Some(id2.clone()))>
                     {c.t("td.delete")}
                 </button>
             }
             .into_any()
         }
     }
+}
+
+fn delete_item(c: Ctx, confirm: RwSignal<Option<String>>, id: String, is_task: bool, name: String) -> impl IntoView {
+    let target = id.clone();
+    delete_ctl(c, confirm, id, name, move || c.change(|s| if is_task { s.delete_task(&target) } else { s.delete_event(&target) }))
 }
 
 fn text_input(label: String, value: RwSignal<String>, ty: &'static str, placeholder: String) -> impl IntoView {
@@ -182,21 +205,45 @@ fn text_input(label: String, value: RwSignal<String>, ty: &'static str, placehol
     }
 }
 
-/// The add form. `fixed` pins the kind (Grades only adds exams); otherwise the person picks it.
-fn item_form(c: Ctx, fixed: Option<&'static str>) -> impl IntoView {
-    let kind = RwSignal::new(fixed.unwrap_or("exam").to_string());
-    let (title, course, date, end, time, score, max) = (
-        RwSignal::new(String::new()),
-        RwSignal::new(String::new()),
-        RwSignal::new(c.sel.get_untracked()),
-        RwSignal::new(String::new()),
-        RwSignal::new(String::new()),
-        RwSignal::new(String::new()),
-        RwSignal::new(String::new()),
-    );
+fn select_field(label: String, value: RwSignal<String>, options: Vec<(String, String)>) -> impl IntoView {
+    let opts = options
+        .into_iter()
+        .map(|(v, text)| {
+            let mine = v.clone();
+            view! { <option value=v prop:selected=move || value.get() == mine>{text}</option> }
+        })
+        .collect_view();
+    view! {
+        <label class="field">
+            <span>{label}</span>
+            <select on:change=move |e| value.set(event_target_value(&e))>{opts}</select>
+        </label>
+    }
+}
+
+/// The item form, for adding (`edit` false: clears itself after a save and follows the calendar's day) and for editing.
+/// `fixed` pins the kind (Grades only adds exams). `on_submit` returns a translation key when it refuses.
+fn form_card(
+    c: Ctx,
+    heading: &'static str,
+    init: NewItem,
+    fixed: Option<&'static str>,
+    edit: bool,
+    on_submit: impl Fn(NewItem) -> Result<(), &'static str> + 'static,
+) -> impl IntoView {
+    let kind = RwSignal::new(match (fixed, init.kind.is_empty()) {
+        (Some(k), _) => k.to_string(),
+        (None, true) => "exam".to_string(),
+        (None, false) => init.kind.clone(),
+    });
+    let f = |v: &str| RwSignal::new(v.to_string());
+    let (title, course, date, end, time, score, max, note, group) =
+        (f(&init.title), f(&init.course), f(&init.date), f(&init.end_date), f(&init.time), f(&init.score), f(&init.max), f(&init.note), f(&init.group));
+    if !edit {
+        // picking another day in the calendar fills the date in
+        Effect::new(move |_| date.set(c.sel.get()));
+    }
     let err: RwSignal<Option<&'static str>> = RwSignal::new(None);
-    // picking another day in the calendar fills the date in
-    Effect::new(move |_| date.set(c.sel.get()));
     let submit = move |_| {
         let n = NewItem {
             kind: kind.get_untracked(),
@@ -207,16 +254,17 @@ fn item_form(c: Ctx, fixed: Option<&'static str>) -> impl IntoView {
             time: time.get_untracked(),
             score: score.get_untracked(),
             max: max.get_untracked(),
+            note: note.get_untracked(),
+            group: group.get_untracked(),
         };
-        let mut s = c.state.get_untracked();
-        match s.add_item(new_id(), &n) {
-            Ok(()) => {
-                c.state.set(s);
-                for f in [title, end, time, score, max] {
-                    f.set(String::new());
+        match on_submit(n) {
+            Ok(()) if !edit => {
+                for s in [title, end, time, score, max, note] {
+                    s.set(String::new());
                 }
                 err.set(None);
             }
+            Ok(()) => {}
             Err(k) => err.set(Some(k)),
         }
     };
@@ -226,9 +274,15 @@ fn item_form(c: Ctx, fixed: Option<&'static str>) -> impl IntoView {
             seg(opts, move || kind.get(), move |v| kind.set(v))
         })
     };
+    let groups = move || {
+        (kind.get() != "assignment" && !c.state.get().groups.is_empty()).then(|| {
+            let opts = [(String::new(), c.t("md.noGroup"))].into_iter().chain(c.state.get().groups.into_iter().map(|g| (g.id, g.name))).collect();
+            select_field(c.t("md.group"), group, opts)
+        })
+    };
     view! {
-        <section class="card">
-            <h2>{move || c.t(if fixed == Some("exam") { "gr.addExam" } else { "cal.addItem" })}</h2>
+        <section class="card" id=if edit { "edit-panel" } else { "" }>
+            <h2>{move || c.t(heading)}</h2>
             {kinds}
             <div class="form-grid">
                 {move || text_input(c.t("md.title"), title, "text", String::new())}
@@ -240,10 +294,43 @@ fn item_form(c: Ctx, fixed: Option<&'static str>) -> impl IntoView {
                     {text_input(c.t("md.score"), score, "text", c.t("md.scorePh"))}
                     {text_input(c.t("md.outOf"), max, "text", "100".to_string())}
                 })}
+                {groups}
+                {move || text_input(c.t("md.note"), note, "text", String::new())}
             </div>
             {move || err.get().map(|k| view! { <p class="err" role="alert">{c.t(k)}</p> })}
-            <button type="button" class="btn primary" on:click=submit>{move || c.t("common.add")}</button>
+            <button type="button" class="btn primary" on:click=submit>{move || c.t(if edit { "common.save" } else { "common.add" })}</button>
+            {edit.then(|| view! { <button type="button" class="btn" on:click=move |_| c.edit.set(None)>{move || c.t("common.cancel")}</button> })}
         </section>
+    }
+}
+
+fn add_form(c: Ctx, fixed: Option<&'static str>) -> impl IntoView {
+    let heading = if fixed == Some("exam") { "gr.addExam" } else { "cal.addItem" };
+    form_card(c, heading, NewItem::default(), fixed, false, move |n| {
+        let mut s = c.state.get_untracked();
+        s.add_item(new_id(), &n)?;
+        c.state.set(s);
+        Ok(())
+    })
+}
+
+/// The edit form of the item picked with an Edit button; nothing while none is picked.
+fn edit_panel(c: Ctx) -> impl IntoView {
+    move || {
+        let id = c.edit.get()?;
+        let s = c.state.get_untracked();
+        let init = match (s.events.iter().find(|e| e.id == id), s.tasks.iter().find(|t| t.id == id)) {
+            (Some(e), _) => NewItem::from_event(e),
+            (_, Some(t)) => NewItem::from_task(t),
+            _ => return None,
+        };
+        Some(form_card(c, "md.edit", init, None, true, move |n| {
+            let mut s = c.state.get_untracked();
+            s.update_item(&id, &n)?;
+            c.state.set(s);
+            c.edit.set(None);
+            Ok(())
+        }))
     }
 }
 
@@ -267,6 +354,15 @@ pub fn overview(c: Ctx) -> impl IntoView {
         let graded = s.graded();
         let avg = State::average(&graded);
         let none = c.t("ov.none");
+
+        let samples = s.has_samples().then(|| {
+            view! {
+                <p class="note-bar">
+                    {c.t("ch.sample")}" "
+                    <button type="button" class="btn small" on:click=move |_| c.change(State::clear_samples)>{c.t("ch.removeSamples")}</button>
+                </p>
+            }
+        });
 
         let stats = view! {
             <div class="glance">
@@ -293,7 +389,7 @@ pub fn overview(c: Ctx) -> impl IntoView {
                             <div class="d"><b>{day}</b>{c.fmt(&date, &[("month", "short")])}</div>
                             <button type="button" class="bare t" on:click=move |_| c.open_date(&d)>
                                 <strong>{it.title.clone()}</strong>
-                                <span class="course">{pill(c, &it.kind)}" "{sub}</span>
+                                <span class="course">{pill(c, &it.kind, &it.group)}" "{sub}</span>
                             </button>
                             <span class=rel_class(&td, &date, false)>{c.rel(&td, &date)}</span>
                         </li>
@@ -326,20 +422,7 @@ pub fn overview(c: Ctx) -> impl IntoView {
         let links = if s.links.is_empty() {
             view! { <p class="empty">{c.t("ov.noShortcuts")}</p> }.into_any()
         } else {
-            let tiles = s
-                .links
-                .iter()
-                .take(6)
-                .map(|l| {
-                    let letter = l.name.chars().find(|ch| ch.is_alphanumeric()).map_or('?', |ch| ch.to_ascii_uppercase());
-                    view! {
-                        <a class="lk" href=l.url.clone() target="_blank" rel="noopener noreferrer">
-                            <span class="tile">{letter.to_string()}</span>
-                            <span class="tx"><strong>{l.name.clone()}</strong></span>
-                        </a>
-                    }
-                })
-                .collect_view();
+            let tiles = s.links.iter().take(6).map(link_tile).collect_view();
             view! { <div class="links">{tiles}</div> }.into_any()
         };
 
@@ -349,6 +432,7 @@ pub fn overview(c: Ctx) -> impl IntoView {
                 <p class="muted">{c.fmt(&td, &LONG)}</p>
                 <button type="button" class="btn primary" on:click=move |_| c.page.set(Page::Calendar)>{c.t("ov.add")}</button>
             </header>
+            {samples}
             {stats}
             <div class="two">
                 <section class="card">
@@ -361,7 +445,10 @@ pub fn overview(c: Ctx) -> impl IntoView {
                 </section>
             </div>
             <section class="card">
-                <h2>{c.t("nav.shortcuts")}</h2>
+                <div class="panel-h">
+                    <h2>{c.t("nav.shortcuts")}</h2>
+                    <button type="button" class="btn small quiet" on:click=move |_| c.page.set(Page::Links)>{c.t("ov.manage")}</button>
+                </div>
                 {links}
             </section>
         }
@@ -373,6 +460,18 @@ fn rel_class(today: &str, date: &str, done: bool) -> String {
     let n = diff_days(date, today);
     let k = if done { "" } else if n < 0 { " late" } else if n <= 2 { " hot" } else { "" };
     format!("rel{k}")
+}
+
+fn link_inner(l: &model::Link) -> impl IntoView {
+    let letter = l.name.chars().find(|ch| ch.is_alphanumeric()).map_or('?', |ch| ch.to_uppercase().next().unwrap_or(ch));
+    view! {
+        <span class="tile" style=format!("--tc:hsl({} 48% 40%)", model::tile_hue(&l.name))>{letter.to_string()}</span>
+        <span class="tx"><strong>{l.name.clone()}</strong><span>{model::host_of(&l.url)}</span></span>
+    }
+}
+
+fn link_tile(l: &model::Link) -> impl IntoView {
+    view! { <a class="lk" href=l.url.clone() target="_blank" rel="noopener noreferrer">{link_inner(l)}</a> }
 }
 
 // ---------- To-Do ----------
@@ -427,7 +526,8 @@ pub fn todo(c: Ctx) -> impl IntoView {
                         <div class="d">{bubble(c, t.id.clone(), t.title.clone(), t.done)}</div>
                         <span class="t"><strong>{t.title.clone()}</strong><span class="course">{course}</span></span>
                         <span class=rel_class(&td, &t.due, t.done)>{when}</span>
-                        {delete_ctl(c, confirm, t.id.clone(), true, t.title.clone())}
+                        {edit_btn(c, t.id.clone())}
+                        {delete_item(c, confirm, t.id.clone(), true, t.title.clone())}
                     </li>
                 }
             })
@@ -450,6 +550,7 @@ pub fn todo(c: Ctx) -> impl IntoView {
             {tabs}
             {list}
         </section>
+        {edit_panel(c)}
     }
 }
 
@@ -470,7 +571,10 @@ pub fn calendar(c: Ctx) -> impl IntoView {
                     let shown = items
                         .iter()
                         .take(2)
-                        .map(|it| view! { <span class=format!("chip k-{}", it.kind) class:done=it.done>{it.title.clone()}</span> })
+                        .map(|it| {
+                            let style = s.groups.iter().find(|g| g.id == it.group).map(|g| format!("--k:{}", g.color)).unwrap_or_default();
+                            view! { <span class=format!("chip k-{}", it.kind) style=style class:done=it.done>{it.title.clone()}</span> }
+                        })
                         .collect_view();
                     let day = parts(&date).map_or(0, |x| x.2);
                     let d = date.clone();
@@ -504,8 +608,9 @@ pub fn calendar(c: Ctx) -> impl IntoView {
                     view! {
                         <li class:done=it.done>
                             <div class="d">{if it.is_task { bubble(c, it.id.clone(), it.title.clone(), it.done).into_any() } else { ().into_any() }}</div>
-                            <span class="t"><strong>{it.title.clone()}</strong><span class="course">{pill(c, &it.kind)}" "{sub}</span></span>
-                            {delete_ctl(c, confirm, it.id.clone(), it.is_task, it.title.clone())}
+                            <span class="t"><strong>{it.title.clone()}</strong><span class="course">{pill(c, &it.kind, &it.group)}" "{sub}</span></span>
+                            {edit_btn(c, it.id.clone())}
+                            {delete_item(c, confirm, it.id.clone(), it.is_task, it.title.clone())}
                         </li>
                     }
                 })
@@ -538,7 +643,84 @@ pub fn calendar(c: Ctx) -> impl IntoView {
             {grid}
         </section>
         {day_panel}
-        {item_form(c, None)}
+        {edit_panel(c)}
+        {add_form(c, None)}
+        {groups_card(c)}
+    }
+}
+
+/// Own groups ("Birthdays", "Medicine") with a colour; an item can be put in one.
+fn groups_card(c: Ctx) -> impl IntoView {
+    let editing: RwSignal<Option<String>> = RwSignal::new(None);
+    let confirm: RwSignal<Option<String>> = RwSignal::new(None);
+    let (name, color) = (RwSignal::new(String::new()), RwSignal::new(COLORS[0].to_string()));
+    let err: RwSignal<Option<&'static str>> = RwSignal::new(None);
+    let reset = move || {
+        editing.set(None);
+        name.set(String::new());
+        color.set(COLORS[0].to_string());
+        err.set(None);
+    };
+    let save = move |_| {
+        let mut s = c.state.get_untracked();
+        let r = match editing.get_untracked() {
+            Some(id) => s.update_group(&id, &name.get_untracked(), &color.get_untracked()),
+            None => s.add_group(new_id(), &name.get_untracked(), &color.get_untracked()),
+        };
+        match r {
+            Ok(()) => {
+                c.state.set(s);
+                reset();
+            }
+            Err(k) => err.set(Some(k)),
+        }
+    };
+    let list = move || {
+        let s = c.state.get();
+        let rows = s
+            .groups
+            .into_iter()
+            .map(|g| {
+                let (id, gname, gcolor) = (g.id.clone(), g.name.clone(), g.color.clone());
+                let load = {
+                    let (id, n, col) = (g.id.clone(), g.name.clone(), g.color.clone());
+                    move |_| {
+                        editing.set(Some(id.clone()));
+                        name.set(n.clone());
+                        color.set(col.clone());
+                        err.set(None);
+                    }
+                };
+                let target = id.clone();
+                view! {
+                    <li>
+                        <span class="dot" style=format!("--k:{gcolor}")></span>
+                        <span class="t"><strong>{gname.clone()}</strong></span>
+                        <button type="button" class="btn small quiet" aria-label=c.tv("cal.editGroup", &[("name", &gname)]) on:click=load>{c.t("cal.edit")}</button>
+                        {delete_ctl(c, confirm, id, gname, move || c.change(|s| s.delete_group(&target)))}
+                    </li>
+                }
+            })
+            .collect_view();
+        view! { <ul class="agenda">{rows}</ul> }
+    };
+    view! {
+        <section class="card">
+            <h2>{move || c.t("cal.groups")}</h2>
+            <p class="muted">{move || c.t("cal.groupHint")}</p>
+            {list}
+            <h3>{move || c.t(if editing.get().is_some() { "cal.editGroupTitle" } else { "cal.newGroup" })}</h3>
+            <div class="form-grid">
+                {move || text_input(c.t("cal.groupName"), name, "text", c.t("cal.groupPh"))}
+                <div class="field">
+                    <span>{move || c.t("cal.groupColor")}</span>
+                    {swatches(COLORS.iter().map(|x| x.to_string()).collect(), move || color.get(), move |v| color.set(v))}
+                </div>
+            </div>
+            {move || err.get().map(|k| view! { <p class="err" role="alert">{c.t(k)}</p> })}
+            <button type="button" class="btn primary" on:click=save>{move || c.t(if editing.get().is_some() { "common.save" } else { "common.add" })}</button>
+            {move || editing.get().is_some().then(|| view! { <button type="button" class="btn" on:click=move |_| reset()>{c.t("common.cancel")}</button> })}
+        </section>
     }
 }
 
@@ -599,7 +781,8 @@ pub fn grades(c: Ctx) -> impl IntoView {
     view! {
         {move || head(c.t("view.grades.title"), c.t("view.grades.sub"))}
         {body}
-        {item_form(c, Some("exam"))}
+        {edit_panel(c)}
+        {add_form(c, Some("exam"))}
     }
 }
 
@@ -625,8 +808,87 @@ fn grade_row(c: Ctx, e: &model::Event, td: &str) -> impl IntoView {
             <div class="bar" role="img" aria-label=aria><i style=format!("width:{}%", p.min(100.0))></i></div>
             <div class="score">{score_text}</div>
             <input class="score-in" inputmode="decimal" aria-label=c.t("md.score") placeholder=c.t("md.scorePh") prop:value=move || input.get() on:input=move |ev| input.set(event_target_value(&ev)) />
-            <button type="button" class="btn small" on:click=save>{c.t(if has { "cal.edit" } else { "gr.addScore" })}</button>
+            <span class="row-btns">
+                <button type="button" class="btn small" on:click=save>{c.t(if has { "common.save" } else { "gr.addScore" })}</button>
+                {edit_btn(c, e.id.clone())}
+            </span>
             {move || err.get().map(|k| view! { <p class="err" role="alert">{c.t(k)}</p> })}
         </div>
+    }
+}
+
+// ---------- Shortcuts ----------
+
+pub fn links(c: Ctx) -> impl IntoView {
+    let editing = RwSignal::new(false);
+    let adding = RwSignal::new(false);
+    let (name, url) = (RwSignal::new(String::new()), RwSignal::new(String::new()));
+    let err: RwSignal<Option<&'static str>> = RwSignal::new(None);
+    let add = move |_| {
+        let mut s = c.state.get_untracked();
+        match s.add_link(new_id(), &name.get_untracked(), &url.get_untracked()) {
+            Ok(()) => {
+                c.state.set(s);
+                name.set(String::new());
+                url.set(String::new());
+                err.set(None);
+                adding.set(false);
+            }
+            Err(k) => err.set(Some(k)),
+        }
+    };
+    let tiles = move || {
+        let (s, ed) = (c.state.get(), editing.get());
+        let n = s.links.len();
+        let items = s
+            .links
+            .iter()
+            .map(|l| {
+                if !ed {
+                    return link_tile(l).into_any();
+                }
+                let (a, b, d) = (l.id.clone(), l.id.clone(), l.id.clone());
+                view! {
+                    <div class="lk editing">
+                        {link_inner(l)}
+                        <button type="button" class="rm" aria-label=c.tv("lk.removeAria", &[("name", &l.name)]) on:click=move |_| c.change(|s| s.remove_link(&a))>"×"</button>
+                        {(n > 1).then(|| view! {
+                            <span class="mvs">
+                                <button type="button" class="mv" aria-label=c.tv("lk.earlier", &[("name", &l.name)]) on:click=move |_| c.change(|s| s.move_link(&b, -1))>"‹"</button>
+                                <button type="button" class="mv" aria-label=c.tv("lk.later", &[("name", &l.name)]) on:click=move |_| c.change(|s| s.move_link(&d, 1))>"›"</button>
+                            </span>
+                        })}
+                    </div>
+                }
+                .into_any()
+            })
+            .collect_view();
+        view! {
+            <div class="links">
+                {items}
+                <button type="button" class="lk add" on:click=move |_| adding.update(|a| *a = !*a)>{c.t("lk.add")}</button>
+            </div>
+        }
+    };
+    view! {
+        <header class="view-head">
+            <h1>{move || c.t("view.links.title")}</h1>
+            <button type="button" class="btn" on:click=move |_| editing.update(|e| *e = !*e)>
+                {move || c.t(if editing.get() { "lk.doneEditing" } else { "lk.remove" })}
+            </button>
+            <p class="muted">{move || c.t("view.links.sub")}</p>
+        </header>
+        <section class="card">{tiles}</section>
+        {move || adding.get().then(|| view! {
+            <section class="card">
+                <h2>{c.t("md.addShortcut")}</h2>
+                <div class="form-grid">
+                    {text_input(c.t("md.url"), url, "text", c.t("md.urlPh"))}
+                    {text_input(c.t("md.name"), name, "text", c.t("md.namePh"))}
+                </div>
+                {move || err.get().map(|k| view! { <p class="err" role="alert">{c.t(k)}</p> })}
+                <button type="button" class="btn primary" on:click=add>{c.t("common.add")}</button>
+            </section>
+        })}
     }
 }

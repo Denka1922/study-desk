@@ -214,7 +214,7 @@ mod tests {
     /// (a missing one would show as its raw name on the screen).
     #[test]
     fn every_key_the_screens_use_exists_in_every_language() {
-        const PREFIXES: [&str; 14] = ["nav.", "theme.", "view.", "common.", "type.", "rel.", "due.", "ov.", "cal.", "td.", "gr.", "md.", "gn.", "lg."];
+        const PREFIXES: [&str; 20] = ["nav.", "theme.", "view.", "common.", "type.", "rel.", "due.", "ov.", "cal.", "td.", "gr.", "md.", "gn.", "lg.", "lk.", "nt.", "pf.", "fl.", "st.", "ch."];
         let mut keys: Vec<String> = ["type.exam", "type.assignment", "type.project", "type.other"].map(String::from).to_vec();
         for src in [include_str!("screens.rs"), include_str!("model.rs")] {
             for lit in src.split('"').skip(1).step_by(2) {

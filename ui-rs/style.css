@@ -167,7 +167,16 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .links{display:flex; flex-wrap:wrap; gap:10px}
 .lk{display:flex; align-items:center; gap:10px; padding:8px 12px; border:1px solid var(--line); border-radius:var(--r); color:var(--ink); text-decoration:none; background:var(--surface)}
 .lk:hover{background:var(--accent-soft)}
-.tile{width:32px; height:32px; border-radius:8px; display:grid; place-items:center; font-weight:700; background:var(--accent); color:var(--accent-ink)}
+.tile{width:32px; height:32px; border-radius:8px; display:grid; place-items:center; font-weight:700; background:var(--tc,var(--accent)); color:#fff}
+.lk.add{border-style:dashed; color:var(--muted); cursor:pointer; font:inherit}
+.lk.editing{position:relative; padding-right:34px}
+.lk .rm{position:absolute; top:-8px; right:-8px; width:22px; height:22px; border-radius:50%; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer; line-height:1}
+.lk .mvs{display:flex; gap:2px; margin-left:4px}
+.lk .mv{border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:6px; cursor:pointer; padding:0 6px}
+.note-bar{margin:0 0 14px; padding:10px 12px; border-radius:var(--r); background:var(--accent-soft); color:var(--ink)}
+.dot{width:12px; height:12px; border-radius:50%; background:var(--k,var(--accent)); flex:none}
+.row-btns{display:flex; gap:6px; flex-wrap:wrap}
+.card h3{margin:16px 0 8px; font-size:1rem}
 
 @media (max-width:700px){
   .two{grid-template-columns:1fr}

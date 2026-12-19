@@ -60,6 +60,8 @@ impl Theme {
 enum Tab {
     Look,
     General,
+    Notify,
+    Perf,
 }
 
 // ---------- browser storage and page ----------
@@ -183,7 +185,7 @@ pub fn seg<T: Clone + PartialEq + Send + Sync + 'static>(
 }
 
 /// Colour dots. An empty colour is the "no colour chosen" dot.
-fn swatches(
+pub fn swatches(
     colors: Vec<String>,
     cur: impl Fn() -> String + Copy + Send + Sync + 'static,
     set: impl Fn(String) + Copy + Send + Sync + 'static,
@@ -262,7 +264,7 @@ pub fn App() -> impl IntoView {
     let state = RwSignal::new(model::normalize(load(STORE_KEY).and_then(|s| serde_json::from_str::<Value>(&s).ok()).as_ref(), &mut screens::new_id));
     let td = screens::today();
     let ym = model::parts(&td).map_or((2026, 1), |p| (p.0, p.1));
-    let c = Ctx { lang, state, prefs, page, sel: RwSignal::new(td), month: RwSignal::new(ym) };
+    let c = Ctx { lang, state, prefs, page, sel: RwSignal::new(td), month: RwSignal::new(ym), edit: RwSignal::new(None) };
     let tab = RwSignal::new(Tab::Look);
     let tick = RwSignal::new(0u32);
     watch_surroundings(tick);
@@ -322,6 +324,7 @@ pub fn App() -> impl IntoView {
                     Page::Calendar => screens::calendar(c).into_any(),
                     Page::Todo => screens::todo(c).into_any(),
                     Page::Grades => screens::grades(c).into_any(),
+                    Page::Links => screens::links(c).into_any(),
                     Page::Settings => settings(lang, theme, prefs, tab).into_any(),
                 }}
             </main>
@@ -334,13 +337,20 @@ fn settings(lang: RwSignal<String>, theme: RwSignal<Theme>, prefs: RwSignal<Pref
     let l = lang.get();
     let tt = |k: &str| i18n::t(&l, k, &[]);
     let tabs = seg(
-        vec![(Tab::Look, tt("settings.tab.look")), (Tab::General, tt("settings.tab.general"))],
+        vec![
+            (Tab::Look, tt("settings.tab.look")),
+            (Tab::General, tt("settings.tab.general")),
+            (Tab::Notify, tt("settings.tab.notify")),
+            (Tab::Perf, tt("settings.tab.performance")),
+        ],
         move || tab.get(),
         move |v| tab.set(v),
     );
     let panel = move || match tab.get() {
         Tab::Look => look_panel(lang.get_untracked(), theme, prefs).into_any(),
         Tab::General => general_panel(lang, prefs).into_any(),
+        Tab::Notify => bridge_panel(lang.get_untracked(), "nt.title", "nt.sub", "nt.phoneOnly").into_any(),
+        Tab::Perf => bridge_panel(lang.get_untracked(), "pf.title", "pf.sub", "pf.desktopOnly").into_any(),
     };
     view! {
         <h1>{tt("settings.title")}</h1>
@@ -484,6 +494,17 @@ fn look_panel(l: String, theme: RwSignal<Theme>, prefs: RwSignal<Prefs>) -> impl
     }
 }
 
+/// Reminders need the phone app and the live meters need the computer app; in a plain browser the classic page shows the same note.
+fn bridge_panel(l: String, title: &str, sub: &str, note: &str) -> impl IntoView {
+    view! {
+        <section class="card">
+            <h2>{i18n::t(&l, title, &[])}</h2>
+            <p class="muted">{i18n::t(&l, sub, &[])}</p>
+            <p class="note-bar">{i18n::t(&l, note, &[])}</p>
+        </section>
+    }
+}
+
 fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>) -> impl IntoView {
     let l = lang.get_untracked();
     let tt = |k: &str| i18n::t(&l, k, &[]);
@@ -520,5 +541,7 @@ fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>) -> impl IntoVie
             </label>
             {machine}
         </section>
+        {bridge_panel(l.clone(), "st.title", "st.sub", "st.desktopOnly")}
+        {bridge_panel(l.clone(), "fl.title", "fl.sub", "fl.desktopOnly")}
     }
 }

@@ -193,7 +193,7 @@ fn clean_num(v: Option<&Value>) -> Option<f64> {
     }
 }
 
-fn host_of(url: &str) -> String {
+pub fn host_of(url: &str) -> String {
     let rest = url.split_once("://").map_or(url, |x| x.1);
     let host = rest.split(['/', '?', '#']).next().unwrap_or("");
     let host = host.rsplit('@').next().unwrap_or("");
@@ -308,6 +308,7 @@ pub struct Item {
     pub title: String,
     pub course: String,
     pub time: String,
+    pub group: String,
     pub span: bool,
     pub first: bool,
     pub done: bool,
@@ -350,11 +351,11 @@ impl State {
         for e in &self.events {
             let end = if !e.end_date.is_empty() && e.end_date >= e.date { &e.end_date } else { &e.date };
             if date >= e.date.as_str() && date <= end.as_str() {
-                out.push(Item { kind: e.kind.clone(), is_task: false, id: e.id.clone(), title: e.title.clone(), course: e.course.clone(), time: e.time.clone(), span: *end != e.date, first: date == e.date, done: false });
+                out.push(Item { kind: e.kind.clone(), is_task: false, id: e.id.clone(), title: e.title.clone(), course: e.course.clone(), time: e.time.clone(), group: e.group.clone().unwrap_or_default(), span: *end != e.date, first: date == e.date, done: false });
             }
         }
         for t in self.tasks.iter().filter(|t| t.due == date) {
-            out.push(Item { kind: "assignment".into(), is_task: true, id: t.id.clone(), title: t.title.clone(), course: t.course.clone(), time: String::new(), span: false, first: true, done: t.done });
+            out.push(Item { kind: "assignment".into(), is_task: true, id: t.id.clone(), title: t.title.clone(), course: t.course.clone(), time: String::new(), group: String::new(), span: false, first: true, done: t.done });
         }
         out.sort_by(|a, b| match (a.time.is_empty(), b.time.is_empty()) {
             (false, true) => std::cmp::Ordering::Less,
@@ -382,6 +383,7 @@ impl State {
 
 // ---------- changing the planner ----------
 
+/// What the add and edit forms hold, as typed text.
 #[derive(Clone, Debug, Default)]
 pub struct NewItem {
     pub kind: String,
@@ -392,11 +394,40 @@ pub struct NewItem {
     pub time: String,
     pub score: String,
     pub max: String,
+    pub note: String,
+    /// a group id, or empty for none
+    pub group: String,
+}
+
+impl NewItem {
+    pub fn from_event(e: &Event) -> NewItem {
+        NewItem {
+            kind: e.kind.clone(),
+            title: e.title.clone(),
+            course: e.course.clone(),
+            date: e.date.clone(),
+            end_date: e.end_date.clone(),
+            time: e.time.clone(),
+            score: e.score.map(|s| s.to_string()).unwrap_or_default(),
+            max: e.max.to_string(),
+            note: e.note.clone(),
+            group: e.group.clone().unwrap_or_default(),
+        }
+    }
+
+    pub fn from_task(t: &Task) -> NewItem {
+        NewItem { kind: "assignment".into(), title: t.title.clone(), course: t.course.clone(), date: t.due.clone(), note: t.note.clone(), ..NewItem::default() }
+    }
+}
+
+enum Built {
+    Event(Event),
+    Task(Task),
 }
 
 impl State {
-    /// Adds an assignment (as a task) or an exam, project or other event. The error is a translation key.
-    pub fn add_item(&mut self, id: String, n: &NewItem) -> Result<(), &'static str> {
+    /// Checks the form and makes the item. The error is a translation key.
+    fn build(&self, id: String, n: &NewItem) -> Result<Built, &'static str> {
         let title: String = n.title.trim().chars().take(120).collect();
         if title.is_empty() {
             return Err("md.errTitle");
@@ -405,9 +436,9 @@ impl State {
             return Err("md.errDate");
         }
         let course: String = n.course.trim().chars().take(60).collect();
+        let note: String = n.note.trim().chars().take(500).collect();
         if n.kind == "assignment" {
-            self.tasks.push(Task { id, title, course, due: n.date.clone(), done: false, note: String::new(), sample: false });
-            return Ok(());
+            return Ok(Built::Task(Task { id, title, course, due: n.date.clone(), done: false, note, sample: false }));
         }
         let end_date = if day_num(&n.end_date).is_some() { n.end_date.clone() } else { String::new() };
         if !end_date.is_empty() && end_date < n.date {
@@ -417,7 +448,45 @@ impl State {
         let max = if n.max.trim().is_empty() { 100.0 } else { number(&n.max).filter(|m| *m > 0.0).ok_or("md.errMax")? };
         let kind = if KINDS.contains(&n.kind.as_str()) { n.kind.clone() } else { "other".into() };
         let time = if time_ok(&n.time) { n.time.clone() } else { String::new() };
-        self.events.push(Event { id, kind, title, course, date: n.date.clone(), end_date, time, score, max, note: String::new(), group: None, sample: false });
+        let group = Some(n.group.clone()).filter(|g| self.groups.iter().any(|x| &x.id == g));
+        Ok(Built::Event(Event { id, kind, title, course, date: n.date.clone(), end_date, time, score, max, note, group, sample: false }))
+    }
+
+    /// Adds an assignment (as a task) or an exam, project or other event.
+    pub fn add_item(&mut self, id: String, n: &NewItem) -> Result<(), &'static str> {
+        match self.build(id, n)? {
+            Built::Event(e) => self.events.push(e),
+            Built::Task(t) => self.tasks.push(t),
+        }
+        Ok(())
+    }
+
+    /// Saves an edit. An assignment can become an event and the reverse; its place in the list, its done mark and its
+    /// example mark are kept. A refused edit changes nothing.
+    pub fn update_item(&mut self, id: &str, n: &NewItem) -> Result<(), &'static str> {
+        let built = self.build(id.to_string(), n)?;
+        let ev = self.events.iter().position(|e| e.id == id);
+        let tk = self.tasks.iter().position(|t| t.id == id);
+        match (built, ev, tk) {
+            (Built::Event(mut e), Some(i), _) => {
+                e.sample = self.events[i].sample;
+                self.events[i] = e;
+            }
+            (Built::Task(mut t), _, Some(i)) => {
+                t.done = self.tasks[i].done;
+                t.sample = self.tasks[i].sample;
+                self.tasks[i] = t;
+            }
+            (Built::Event(e), None, Some(i)) => {
+                self.tasks.remove(i);
+                self.events.push(e);
+            }
+            (Built::Task(t), Some(i), None) => {
+                self.events.remove(i);
+                self.tasks.push(t);
+            }
+            (_, None, None) => {}
+        }
         Ok(())
     }
 
@@ -443,6 +512,100 @@ impl State {
         }
         Ok(())
     }
+
+    // ---- groups ----
+
+    pub fn add_group(&mut self, id: String, name: &str, color: &str) -> Result<(), &'static str> {
+        let g = self.group_of(id, name, color)?;
+        if self.groups.len() >= GROUP_MAX {
+            return Err("cal.errGroupMax");
+        }
+        self.groups.push(g);
+        Ok(())
+    }
+
+    pub fn update_group(&mut self, id: &str, name: &str, color: &str) -> Result<(), &'static str> {
+        let g = self.group_of(id.to_string(), name, color)?;
+        if let Some(x) = self.groups.iter_mut().find(|x| x.id == id) {
+            *x = g;
+        }
+        Ok(())
+    }
+
+    /// The group goes; its items stay, without a group.
+    pub fn delete_group(&mut self, id: &str) {
+        self.groups.retain(|g| g.id != id);
+        for e in self.events.iter_mut().filter(|e| e.group.as_deref() == Some(id)) {
+            e.group = None;
+        }
+    }
+
+    fn group_of(&self, id: String, name: &str, color: &str) -> Result<Group, &'static str> {
+        let name: String = name.trim().chars().take(30).collect();
+        if name.is_empty() {
+            return Err("cal.errGroupName");
+        }
+        Ok(Group { id, name, color: if hex_ok(color) { color.to_uppercase() } else { "#7C8499".into() } })
+    }
+
+    // ---- shortcuts ----
+
+    /// "drive.google.com" becomes "https://drive.google.com/". Only http and https with a dotted host are kept.
+    // shortcut: no full URL parsing (no punycode or percent-encoding clean-up); upgrade if odd addresses are reported.
+    pub fn add_link(&mut self, id: String, name: &str, url: &str) -> Result<(), &'static str> {
+        let url = norm_url(url).ok_or("md.errUrl")?;
+        let name: String = name.trim().chars().take(40).collect();
+        let name = if name.is_empty() { host_of(&url) } else { name };
+        self.links.push(Link { id, name, url, sample: false });
+        Ok(())
+    }
+
+    pub fn remove_link(&mut self, id: &str) {
+        self.links.retain(|l| l.id != id);
+    }
+
+    /// One place earlier (-1) or later (1); the ends stay put.
+    pub fn move_link(&mut self, id: &str, dir: i32) {
+        let Some(i) = self.links.iter().position(|l| l.id == id) else { return };
+        let j = i as i64 + i64::from(dir.signum());
+        if (0..self.links.len() as i64).contains(&j) {
+            self.links.swap(i, j as usize);
+        }
+    }
+
+    /// "Remove examples": everything the classic page marked as an example.
+    pub fn clear_samples(&mut self) {
+        self.events.retain(|e| !e.sample);
+        self.tasks.retain(|t| !t.sample);
+        self.links.retain(|l| !l.sample);
+    }
+
+    pub fn has_samples(&self) -> bool {
+        self.events.iter().any(|e| e.sample) || self.tasks.iter().any(|t| t.sample) || self.links.iter().any(|l| l.sample)
+    }
+}
+
+fn norm_url(raw: &str) -> Option<String> {
+    let s = raw.trim();
+    let scheme_end = s.find(':').filter(|&i| i > 0 && s.as_bytes()[0].is_ascii_alphabetic() && s[..i].bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'.' || b == b'-'));
+    let full = match scheme_end {
+        Some(_) => s.to_string(),
+        None if s.is_empty() => return None,
+        None => format!("https://{s}"),
+    };
+    if !link_ok(&full) {
+        return None;
+    }
+    let (scheme, rest) = full.split_once("://")?;
+    let host_len = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (host, tail) = rest.split_at(host_len);
+    Some(format!("{}://{}{}", scheme.to_ascii_lowercase(), host.to_ascii_lowercase(), if tail.is_empty() { "/" } else { tail }))
+}
+
+/// The tile colour of a shortcut: a hue from its name, the same sum the classic page uses.
+pub fn tile_hue(name: &str) -> u32 {
+    let name = if name.is_empty() { "?" } else { name };
+    name.encode_utf16().fold(0u32, |h, c| (h * 31 + u32::from(c)) % 360)
 }
 
 fn score_of(s: &str) -> Result<Option<f64>, &'static str> {
@@ -670,5 +833,114 @@ mod tests {
     fn courses_are_listed_once_and_sorted() {
         let s = state(json!({"events":[{"id":"a","title":"a","date":"2026-12-01","course":"Physics"}],"tasks":[{"id":"b","title":"b","due":"2026-12-01","course":"Art"},{"id":"c","title":"c","due":"2026-12-01","course":"Physics"}]}));
         assert_eq!(s.courses(), ["Art", "Physics"]);
+    }
+
+    #[test]
+    fn editing_keeps_place_done_mark_and_refuses_bad_input() {
+        let mut s = planner();
+        let mut n = NewItem::from_task(&s.tasks[2]); // "B task"
+        assert_eq!((n.kind.as_str(), n.title.as_str()), ("assignment", "B task"));
+        n.title = " Renamed ".into();
+        n.course = "Art".into();
+        s.toggle_task("t3");
+        assert_eq!(s.update_item("t3", &n), Ok(()));
+        assert_eq!((s.tasks[2].title.as_str(), s.tasks[2].course.as_str(), s.tasks[2].done), ("Renamed", "Art", true));
+        assert_eq!(s.tasks.len(), 4);
+        n.title = "".into();
+        assert_eq!(s.update_item("t3", &n), Err("md.errTitle"));
+        assert_eq!(s.tasks[2].title, "Renamed");
+        // an event keeps its example mark; its score text survives the round trip through the form
+        let mut e = NewItem::from_event(&s.events[0]);
+        assert_eq!((e.score.as_str(), e.max.as_str()), ("", "100"));
+        e.score = "7,5".into();
+        e.title = "Exam 2".into();
+        assert_eq!(s.update_item("x", &e), Ok(()));
+        assert_eq!((s.events[0].title.as_str(), s.events[0].score), ("Exam 2", Some(7.5)));
+        assert_eq!(NewItem::from_event(&s.events[0]).score, "7.5");
+    }
+
+    #[test]
+    fn an_assignment_can_become_an_event_and_back() {
+        let mut s = planner();
+        let mut n = NewItem::from_task(&s.tasks[0]);
+        n.kind = "exam".into();
+        assert_eq!(s.update_item("t1", &n), Ok(()));
+        assert!(s.tasks.iter().all(|t| t.id != "t1"));
+        assert_eq!(s.events.last().map(|e| (e.id.as_str(), e.kind.as_str())), Some(("t1", "exam")));
+        n.kind = "assignment".into();
+        assert_eq!(s.update_item("t1", &n), Ok(()));
+        assert!(s.events.iter().all(|e| e.id != "t1"));
+        assert_eq!(s.tasks.last().map(|t| t.id.as_str()), Some("t1"));
+        assert_eq!(s.update_item("nope", &n), Ok(())); // unknown id: nothing happens
+        assert_eq!((s.events.len(), s.tasks.len()), (2, 4));
+    }
+
+    #[test]
+    fn groups_are_added_edited_and_deleted_without_losing_items() {
+        let mut s = State::default();
+        assert_eq!(s.add_group("g1".into(), "  ", "#D6336C"), Err("cal.errGroupName"));
+        assert_eq!(s.add_group("g1".into(), " Medicine ", "#d6336c"), Ok(()));
+        assert_eq!(s.add_group("g2".into(), "Birthdays", "red"), Ok(()));
+        assert_eq!((s.groups[0].name.as_str(), s.groups[0].color.as_str(), s.groups[1].color.as_str()), ("Medicine", "#D6336C", "#7C8499"));
+        let n = NewItem { kind: "other".into(), title: "Pills".into(), date: "2026-12-20".into(), group: "g1".into(), ..NewItem::default() };
+        assert_eq!(s.add_item("a".into(), &n), Ok(()));
+        let bad = NewItem { group: "missing".into(), ..n.clone() };
+        assert_eq!(s.add_item("b".into(), &bad), Ok(()));
+        assert_eq!((s.events[0].group.as_deref(), s.events[1].group.as_deref()), (Some("g1"), None));
+        assert_eq!(s.update_group("g1", "Meds", "#0B8F63"), Ok(()));
+        assert_eq!(s.groups[0].name, "Meds");
+        s.delete_group("g1");
+        assert_eq!((s.groups.len(), s.events.len(), s.events[0].group.clone()), (1, 2, None));
+        for i in 0..GROUP_MAX {
+            let _ = s.add_group(format!("n{i}"), "G", "#2540D9");
+        }
+        assert_eq!(s.groups.len(), GROUP_MAX);
+        assert_eq!(s.add_group("x".into(), "One more", "#2540D9"), Err("cal.errGroupMax"));
+    }
+
+    #[test]
+    fn shortcut_addresses_are_cleaned_and_checked() {
+        let mut s = State::default();
+        assert_eq!(s.add_link("a".into(), "", "drive.google.com"), Ok(()));
+        assert_eq!((s.links[0].url.as_str(), s.links[0].name.as_str()), ("https://drive.google.com/", "drive.google.com"));
+        assert_eq!(s.add_link("b".into(), " Wiki ", "HTTP://WWW.Wikipedia.org/Wiki/Rust?x=1"), Ok(()));
+        assert_eq!((s.links[1].url.as_str(), s.links[1].name.as_str()), ("http://www.wikipedia.org/Wiki/Rust?x=1", "Wiki"));
+        for bad in ["", "   ", "javascript:alert(1)", "ftp://files.example.com", "localhost", "https://localhost", "not a url.com", "mailto:a@b.com"] {
+            assert_eq!(s.add_link("z".into(), "", bad), Err("md.errUrl"), "{bad}");
+        }
+        assert_eq!(s.links.len(), 2);
+        // what is saved loads back unchanged
+        let doc = serde_json::to_value(&s).unwrap();
+        assert_eq!(normalize(Some(&doc), &mut ids()).links, s.links);
+    }
+
+    #[test]
+    fn shortcuts_move_and_go() {
+        let mut s = State::default();
+        for (i, u) in ["a.com", "b.com", "c.com"].iter().enumerate() {
+            s.add_link(format!("l{i}"), "", u).unwrap();
+        }
+        let order = |s: &State| s.links.iter().map(|l| l.id.clone()).collect::<Vec<_>>();
+        s.move_link("l0", -1); // already first
+        s.move_link("l2", 1); // already last
+        assert_eq!(order(&s), ["l0", "l1", "l2"]);
+        s.move_link("l0", 1);
+        assert_eq!(order(&s), ["l1", "l0", "l2"]);
+        s.move_link("l2", -1);
+        assert_eq!(order(&s), ["l1", "l2", "l0"]);
+        s.remove_link("l2");
+        assert_eq!(order(&s), ["l1", "l0"]);
+    }
+
+    #[test]
+    fn tile_colour_matches_the_classic_page_and_examples_can_be_cleared() {
+        assert_eq!(tile_hue("Gmail"), ("Gmail".chars().fold(0u32, |h, c| (h * 31 + c as u32) % 360)));
+        assert_eq!(tile_hue(""), tile_hue("?"));
+        assert!(tile_hue("日本語") < 360);
+        let mut s = state(json!({"events":[{"id":"a","title":"x","date":"2026-12-01","sample":true},{"id":"b","title":"y","date":"2026-12-01"}],
+            "tasks":[{"id":"t","title":"z","due":"2026-12-01","sample":true}],"links":[{"id":"l","url":"https://a.com/","sample":true}]}));
+        assert!(s.has_samples());
+        s.clear_samples();
+        assert_eq!((s.events.len(), s.tasks.len(), s.links.len(), s.has_samples()), (1, 0, 0, false));
     }
 }

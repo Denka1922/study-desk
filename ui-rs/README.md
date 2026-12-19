@@ -1,4 +1,4 @@
-# Study Desk interface in Rust (1.3.0-alpha, stages 1 and 2)
+# Study Desk interface in Rust (1.3.0-alpha, stages 1 to 3)
 
 The new interface is written in Rust with [Leptos](https://leptos.dev) and compiled to WebAssembly. The classic page
 (`app/index.html`) stays the app people use until the new one does everything it does.
@@ -48,7 +48,8 @@ screenshots (`ui-rs-screenshots`) as artifacts. To try it yourself: unzip `ui-rs
 
 ## Not done yet
 
-- Stage 3: sync, voice, AI tutor, reminders; the Shortcuts screen; calendar groups; editing an item (only add, delete and scores for now).
-- A first visit shows an empty planner (the classic page shows sample data).
+- Needs the desktop or phone program (stage 4): sync, voice, AI tutor, phone reminders, and the storage, files and performance meters. Settings shows the same notes the classic page shows in a browser.
+- Stage 3 is done: editing an item, calendar groups, the Shortcuts screen (add, move, remove), the example-entries banner, and every Settings tab.
+- A first visit shows an empty planner (the classic page seeds example entries; this page only shows and removes them).
 - The date shown for "today" is read when a screen opens; it does not roll over at midnight by itself.
 - Stage 4: loading this page in the desktop program and in the phone app. Their content-security rules need `'wasm-unsafe-eval'` first.

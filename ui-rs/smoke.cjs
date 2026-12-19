@@ -39,7 +39,7 @@ const SEED = {
   // 1. a first visit with nothing saved: opens, empty, and writes nothing by itself
   await page.goto(BASE);
   await page.locator('.side').waitFor({ timeout: 20000 });
-  check('opens and shows the side menu', await page.locator('.nav-btn').count() === 5);
+  check('opens and shows the side menu', await page.locator('.nav-btn').count() === 6);
   check('opening the page writes no planner document', (await saved()) === null);
   check('English by default for an English browser', (await page.evaluate(() => document.documentElement.lang)) === 'en');
 
@@ -86,13 +86,13 @@ const SEED = {
   await page.getByLabel('Course', { exact: true }).fill('Physics');
   await page.getByLabel('Score', { exact: true }).fill('41');
   await page.getByLabel('Out of', { exact: true }).fill('50');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
   doc = await saved();
   const quiz = doc.events.find(e => e.title === 'Quiz 1');
   check('an exam with a score is saved', !!quiz && quiz.type === 'exam' && quiz.score === 41 && quiz.max === 50 && quiz.date === ymd(today), JSON.stringify(quiz));
   await page.getByLabel('Title', { exact: true }).fill('Bad');
   await page.getByLabel('Score', { exact: true }).fill('abc');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
   check('a bad score is refused', await page.getByText('The score must be a number.').count() > 0 && (await saved()).events.length === 2);
   await shot('calendar');
 
@@ -105,8 +105,71 @@ const SEED = {
   check('overall average follows', (await page.locator('.glance').textContent()).includes('86%'));
   await shot('grades');
 
+  // 6b. Editing an item, from To-Do and from Grades
+  await go('To-Do');
+  await page.locator('li', { hasText: 'Physics lab report' }).getByRole('button', { name: 'Edit', exact: true }).click();
+  const ep = page.locator('#edit-panel');
+  await ep.getByLabel('Title', { exact: true }).fill('Physics lab report 2');
+  await ep.getByRole('button', { name: 'Save', exact: true }).click();
+  doc = await saved();
+  check('editing a task keeps its id and state', doc.tasks.length === 1 && doc.tasks[0].id === 't1' && doc.tasks[0].title === 'Physics lab report 2' && doc.tasks[0].done === false, JSON.stringify(doc.tasks));
+  check('the edit panel closes after saving', await page.locator('#edit-panel').count() === 0);
+  await page.locator('li', { hasText: 'Physics lab report 2' }).getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.locator('#edit-panel').getByLabel('Title', { exact: true }).fill('');
+  await page.locator('#edit-panel').getByRole('button', { name: 'Save', exact: true }).click();
+  check('an empty title is refused when editing', await page.getByText('Enter a title.').count() > 0 && (await saved()).tasks[0].title === 'Physics lab report 2');
+  await page.locator('#edit-panel').getByRole('button', { name: 'Cancel', exact: true }).click();
+  await go('Grades');
+  await page.locator('.g-row', { hasText: 'Calculus midterm' }).getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.locator('#edit-panel').getByLabel('Title', { exact: true }).fill('Calculus final');
+  await page.locator('#edit-panel').getByRole('button', { name: 'Save', exact: true }).click();
+  const e1 = (await saved()).events.find(e => e.id === 'e1');
+  check('editing an exam keeps its score and group', e1.title === 'Calculus final' && e1.score === 90 && e1.group === 'g1', JSON.stringify(e1));
+
+  // 6c. Groups: create, put an item in it, delete it again
+  await go('Calendar');
+  const gcard = page.locator('section.card', { has: page.getByRole('heading', { name: 'Groups', exact: true }) });
+  await gcard.getByLabel('Group name', { exact: true }).fill('Birthdays');
+  await gcard.getByRole('button', { name: 'Add', exact: true }).click();
+  doc = await saved();
+  const bd = doc.groups.find(g => g.name === 'Birthdays');
+  check('a group is created and the old one kept', !!bd && doc.groups.length === 2 && doc.groups.some(g => g.id === 'g1'), JSON.stringify(doc.groups));
+  await page.getByLabel('Title', { exact: true }).fill('Mum birthday');
+  await page.locator('.form-grid select').selectOption({ label: 'Birthdays' });
+  await page.getByRole('button', { name: 'Add', exact: true }).first().click();
+  check('an item can be put in a group', (await saved()).events.some(e => e.title === 'Mum birthday' && e.group === bd.id));
+  await shot('calendar-groups');
+  await gcard.getByRole('button', { name: 'Delete Birthdays', exact: true }).click();
+  await gcard.getByRole('button', { name: 'Yes', exact: true }).click();
+  doc = await saved();
+  check('deleting a group keeps its items', doc.groups.length === 1 && doc.events.some(e => e.title === 'Mum birthday' && e.group === ''), JSON.stringify(doc.events.map(e => e.group)));
+
+  // 6d. Shortcuts: add, a bad address, move, remove
+  await go('Shortcuts');
+  check('the shortcuts screen lists the saved one', await page.getByText('Gmail').count() > 0);
+  await page.getByRole('button', { name: '+ Add shortcut', exact: true }).click();
+  await page.getByLabel('Web address', { exact: true }).fill('not a web address');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  check('a bad address is refused', await page.getByText('Enter a valid web address', { exact: false }).count() > 0 && (await saved()).links.length === 1);
+  await page.getByLabel('Web address', { exact: true }).fill('Drive.Google.com');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  doc = await saved();
+  check('a shortcut is saved with https and a default name', doc.links.length === 2 && doc.links[1].url === 'https://drive.google.com/' && doc.links[1].name.length > 0, JSON.stringify(doc.links));
+  await shot('shortcuts');
+  await page.getByRole('button', { name: 'Remove shortcuts', exact: true }).click();
+  await page.getByRole('button', { name: 'Move Gmail later', exact: true }).click();
+  check('a shortcut can be moved', (await saved()).links[0].url === 'https://drive.google.com/' && (await saved()).links[1].id === 'l1');
+  await page.getByRole('button', { name: 'Remove Gmail', exact: true }).click();
+  check('a shortcut can be removed', (await saved()).links.length === 1);
+
   // 7. Settings, the theme button and persistence after a reload
   await go('Settings');
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+  check('Notifications tab says reminders need the phone app', await page.getByText('Reminders work in the Study Desk phone app', { exact: false }).count() > 0);
+  await page.getByRole('button', { name: 'Performance', exact: true }).click();
+  check('Performance tab opens', await page.getByRole('heading', { name: 'Performance', exact: true }).count() > 0);
+  await page.getByRole('button', { name: 'General', exact: true }).click();
+  check('General tab has the storage and files cards', await page.getByRole('heading', { name: 'Storage', exact: true }).count() > 0 && await page.getByRole('heading', { name: 'Study Desk files', exact: true }).count() > 0);
   await page.locator('.theme-btn').click();
   check('theme button switches to light', (await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) === 'light');
   await page.locator('.theme-btn').click();
@@ -126,6 +189,19 @@ const SEED = {
   await page.locator('select').selectOption('ar');
   check('Arabic switches to right-to-left', (await page.evaluate(() => document.documentElement.getAttribute('dir'))) === 'rtl');
   await page.locator('select').selectOption('en');
+
+  // 8b. the example banner: shown for examples only, and removing them leaves the user's own items
+  const withSample = await saved();
+  withSample.tasks.push({ id: 'ts', title: 'Example task', course: '', due: plus(1), done: false, note: '', sample: true });
+  await page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [KEY, withSample]);
+  await page.reload();
+  await page.locator('.side').waitFor();
+  await go('Overview');
+  check('the example banner shows', await page.getByText('These are example entries', { exact: false }).count() > 0);
+  await page.getByRole('button', { name: 'Remove examples', exact: true }).click();
+  doc = await saved();
+  check('removing examples keeps the user items', !doc.tasks.some(t => t.id === 'ts') && doc.tasks.some(t => t.id === 't1'), JSON.stringify(doc.tasks.map(t => t.id)));
+  check('and the banner goes away', await page.getByText('These are example entries', { exact: false }).count() === 0);
 
   // 9. a phone
   await page.setViewportSize({ width: 390, height: 844 });
