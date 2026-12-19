@@ -4,4 +4,6 @@
 pub mod app;
 pub mod color;
 pub mod i18n;
+pub mod model;
 pub mod prefs;
+pub mod screens;

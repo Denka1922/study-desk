@@ -209,4 +209,27 @@ mod tests {
         assert_eq!(pick(&["xx".into(), "pt-BR".into()]), "pt");
         assert_eq!(pick(&[]), "en");
     }
+
+    /// Every text key written in the screens or in the model's error messages exists in all 20 languages
+    /// (a missing one would show as its raw name on the screen).
+    #[test]
+    fn every_key_the_screens_use_exists_in_every_language() {
+        const PREFIXES: [&str; 14] = ["nav.", "theme.", "view.", "common.", "type.", "rel.", "due.", "ov.", "cal.", "td.", "gr.", "md.", "gn.", "lg."];
+        let mut keys: Vec<String> = ["type.exam", "type.assignment", "type.project", "type.other"].map(String::from).to_vec();
+        for src in [include_str!("screens.rs"), include_str!("model.rs")] {
+            for lit in src.split('"').skip(1).step_by(2) {
+                let plain = lit.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.');
+                if plain && PREFIXES.iter().any(|p| lit.starts_with(p)) && !lit.ends_with('.') {
+                    keys.push(lit.to_string());
+                }
+            }
+        }
+        assert!(keys.len() > 40, "found only {} keys", keys.len());
+        for (code, _) in RAW {
+            for k in &keys {
+                // a counted text ("ov.coming") is stored as ".one" / ".other"
+                assert!(tables()[code].contains_key(k) || tables()[code].contains_key(&format!("{k}.other")), "{code} lacks {k}");
+            }
+        }
+    }
 }

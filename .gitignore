@@ -18,3 +18,4 @@ src-tauri/gen/
 # Rust interface build output
 ui-rs/target/
 ui-rs/dist/
+ui-rs/shots/

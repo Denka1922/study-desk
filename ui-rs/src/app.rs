@@ -1,7 +1,9 @@
-//! The page (stage 1 of the Rust interface): side menu, theme button, Settings > Appearance and General.
+//! The page: side menu, theme button, the planner screens (screens.rs) and Settings > Appearance and General.
 //! Settings are stored under the same keys as the classic page, so the two read each other's choices.
 
 use crate::i18n;
+use crate::model::{self, State, STORE_KEY};
+use crate::screens::{self, Ctx, Page};
 use crate::prefs::{Look, Prefs, COLORS, GRADS, LANG_KEY, PREF_KEY, SIZES, THEME_KEY};
 use leptos::prelude::*;
 use serde_json::Value;
@@ -50,28 +52,6 @@ impl Theme {
             Theme::Auto => "◐",
             Theme::Light => "☀",
             Theme::Dark => "☾",
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Page {
-    Overview,
-    Calendar,
-    Todo,
-    Grades,
-    Settings,
-}
-
-impl Page {
-    const ALL: [Page; 5] = [Page::Overview, Page::Calendar, Page::Todo, Page::Grades, Page::Settings];
-    fn key(self) -> &'static str {
-        match self {
-            Page::Overview => "nav.overview",
-            Page::Calendar => "nav.calendar",
-            Page::Todo => "nav.todo",
-            Page::Grades => "nav.grades",
-            Page::Settings => "nav.settings",
         }
     }
 }
@@ -180,7 +160,7 @@ fn watch_surroundings(tick: RwSignal<u32>) {
 // ---------- small controls ----------
 
 /// A row of buttons, one of them chosen.
-fn seg<T: Clone + PartialEq + Send + Sync + 'static>(
+pub fn seg<T: Clone + PartialEq + Send + Sync + 'static>(
     opts: Vec<(T, String)>,
     cur: impl Fn() -> T + Copy + Send + Sync + 'static,
     set: impl Fn(T) + Copy + Send + Sync + 'static,
@@ -278,6 +258,11 @@ pub fn App() -> impl IntoView {
     let prefs = RwSignal::new(Prefs::cleaned(load(PREF_KEY).and_then(|s| serde_json::from_str::<Value>(&s).ok()).as_ref()));
     let lang = RwSignal::new(initial_lang());
     let page = RwSignal::new(Page::Overview);
+    // the same saved planner the classic page keeps; nothing saved yet means an empty planner (no sample data)
+    let state = RwSignal::new(model::normalize(load(STORE_KEY).and_then(|s| serde_json::from_str::<Value>(&s).ok()).as_ref(), &mut screens::new_id));
+    let td = screens::today();
+    let ym = model::parts(&td).map_or((2026, 1), |p| (p.0, p.1));
+    let c = Ctx { lang, state, prefs, page, sel: RwSignal::new(td), month: RwSignal::new(ym) };
     let tab = RwSignal::new(Tab::Look);
     let tick = RwSignal::new(0u32);
     watch_surroundings(tick);
@@ -289,6 +274,13 @@ pub fn App() -> impl IntoView {
         save(THEME_KEY, th.stored());
         save(PREF_KEY, &serde_json::to_string(&p).unwrap_or_default());
         save_lang(&l);
+    });
+
+    Effect::new(move |first: Option<()>| {
+        let st: State = state.get();
+        if first.is_some() {
+            save(STORE_KEY, &serde_json::to_string(&st).unwrap_or_default());
+        }
     });
 
     let tx = move |key: &'static str| i18n::t(&lang.get(), key, &[]);
@@ -326,18 +318,14 @@ pub fn App() -> impl IntoView {
             </nav>
             <main class="pane">
                 {move || match page.get() {
+                    Page::Overview => screens::overview(c).into_any(),
+                    Page::Calendar => screens::calendar(c).into_any(),
+                    Page::Todo => screens::todo(c).into_any(),
+                    Page::Grades => screens::grades(c).into_any(),
                     Page::Settings => settings(lang, theme, prefs, tab).into_any(),
-                    p => placeholder(lang.get(), p).into_any(),
                 }}
             </main>
         </div>
-    }
-}
-
-fn placeholder(l: String, p: Page) -> impl IntoView {
-    view! {
-        <h1>{i18n::t(&l, p.key(), &[])}</h1>
-        <p class="muted">"This screen is still being written in Rust (alpha). The classic app has it until then."</p>
     }
 }
 

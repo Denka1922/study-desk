@@ -1,0 +1,674 @@
+//! Planner data. Same saved document and the same checks as `normalize` in app/index.html (key `study-desk-v1`),
+//! so the classic page and this one read and write one document. Dates are "YYYY-MM-DD" text, moved by day counts
+//! (no time zones, no daylight saving).
+
+use crate::prefs::{hex_ok, time_ok};
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::HashSet;
+
+pub const STORE_KEY: &str = "study-desk-v1";
+const GROUP_MAX: usize = 40;
+pub const KINDS: [&str; 4] = ["exam", "assignment", "project", "other"];
+
+// ---------- dates ----------
+
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+/// Day count of a real calendar date ("2026-02-30" and "2026-2-3" are not dates), else `None`.
+pub fn day_num(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' || !s.is_ascii() {
+        return None;
+    }
+    let digits = |r: std::ops::Range<usize>| -> Option<i64> {
+        let t = &s[r];
+        if t.bytes().all(|c| c.is_ascii_digit()) { t.parse().ok() } else { None }
+    };
+    let (y, m, d) = (digits(0..4)?, digits(5..7)?, digits(8..10)?);
+    let n = days_from_civil(y, m, d);
+    (civil_from_days(n) == (y, m, d)).then_some(n)
+}
+
+pub fn ymd(n: i64) -> String {
+    let (y, m, d) = civil_from_days(n);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+pub fn add_days(s: &str, n: i64) -> String {
+    day_num(s).map_or_else(|| s.to_string(), |d| ymd(d + n))
+}
+
+pub fn diff_days(a: &str, b: &str) -> i64 {
+    day_num(a).zip(day_num(b)).map_or(0, |(x, y)| x - y)
+}
+
+/// (year, month 1-12, day 1-31) of a valid date.
+pub fn parts(s: &str) -> Option<(i64, u32, u32)> {
+    let (y, m, d) = civil_from_days(day_num(s)?);
+    Some((y, m as u32, d as u32))
+}
+
+/// Monday is 0, Sunday is 6, like the calendar grid.
+pub fn weekday(s: &str) -> u32 {
+    day_num(s).map_or(0, |n| (n + 3).rem_euclid(7) as u32)
+}
+
+pub fn shift_month(y: i64, m: u32, by: i64) -> (i64, u32) {
+    let t = y * 12 + i64::from(m) - 1 + by;
+    (t.div_euclid(12), (t.rem_euclid(12) + 1) as u32)
+}
+
+/// The month as a grid of whole weeks (Monday first); `None` pads the days of the other months.
+pub fn month_cells(y: i64, m: u32) -> Vec<Option<String>> {
+    let first = format!("{y:04}-{m:02}-01");
+    let lead = weekday(&first) as usize;
+    let (ny, nm) = shift_month(y, m, 1);
+    let len = diff_days(&format!("{ny:04}-{nm:02}-01"), &first) as usize;
+    let mut cells: Vec<Option<String>> = vec![None; lead];
+    cells.extend((0..len).map(|i| Some(add_days(&first, i as i64))));
+    while !cells.len().is_multiple_of(7) {
+        cells.push(None);
+    }
+    cells
+}
+
+// ---------- the document ----------
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Event {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub title: String,
+    pub course: String,
+    pub date: String,
+    #[serde(rename = "endDate")]
+    pub end_date: String,
+    pub time: String,
+    pub score: Option<f64>,
+    pub max: f64,
+    pub note: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sample: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Task {
+    pub id: String,
+    pub title: String,
+    pub course: String,
+    pub due: String,
+    pub done: bool,
+    pub note: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sample: bool,
+}
+
+/// Shortcuts are not edited here yet, but they are kept so saving never loses them.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Link {
+    pub id: String,
+    pub name: String,
+    pub url: String,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub sample: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Group {
+    pub id: String,
+    pub name: String,
+    pub color: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct State {
+    pub v: u8,
+    pub events: Vec<Event>,
+    pub tasks: Vec<Task>,
+    pub links: Vec<Link>,
+    pub groups: Vec<Group>,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        State { v: 1, events: vec![], tasks: vec![], links: vec![], groups: vec![] }
+    }
+}
+
+fn text(v: Option<&Value>, max: usize) -> String {
+    match v {
+        Some(Value::String(s)) => s.chars().take(max).collect(),
+        Some(Value::Number(n)) => n.to_string().chars().take(max).collect(),
+        _ => String::new(),
+    }
+}
+
+fn clean_id(v: Option<&Value>, new_id: &mut dyn FnMut() -> String) -> String {
+    match v {
+        Some(Value::String(s)) if (1..=40).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') => s.clone(),
+        _ => new_id(),
+    }
+}
+
+fn clean_date(v: Option<&Value>) -> String {
+    match v {
+        Some(Value::String(s)) if day_num(s).is_some() => s.clone(),
+        _ => String::new(),
+    }
+}
+
+/// A number, or text holding one ("7,5" too). `None` for anything else.
+pub fn number(s: &str) -> Option<f64> {
+    s.trim().replace(',', ".").parse::<f64>().ok().filter(|n| n.is_finite() && !s.trim().is_empty())
+}
+
+fn clean_num(v: Option<&Value>) -> Option<f64> {
+    match v {
+        Some(Value::Number(n)) => n.as_f64().filter(|x| x.is_finite()),
+        Some(Value::String(s)) => number(s),
+        _ => None,
+    }
+}
+
+fn host_of(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |x| x.1);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit('@').next().unwrap_or("");
+    let host = host.split(':').next().unwrap_or("");
+    host.strip_prefix("www.").unwrap_or(host).to_string()
+}
+
+// shortcut: a link is kept when it starts with http(s):// and its host has a dot (what the classic page saves); no URL parsing. Upgrade when links are edited here.
+fn link_ok(url: &str) -> bool {
+    let low = url.to_ascii_lowercase();
+    (low.starts_with("https://") || low.starts_with("http://")) && !url.contains(char::is_whitespace) && host_of(url).contains('.')
+}
+
+/// Rebuilds whatever was saved field by field. Bad parts are dropped or replaced; nothing is trusted.
+pub fn normalize(raw: Option<&Value>, new_id: &mut dyn FnMut() -> String) -> State {
+    let empty = Value::Null;
+    let o = raw.filter(|v| v.is_object()).unwrap_or(&empty);
+    let list = |k: &str| o.get(k).and_then(Value::as_array).cloned().unwrap_or_default();
+
+    let mut seen = HashSet::new();
+    let mut groups = vec![];
+    for g in list("groups").iter().filter(|g| g.is_object()) {
+        let name = text(g.get("name"), 30).trim().to_string();
+        if name.is_empty() {
+            continue;
+        }
+        let id = clean_id(g.get("id"), new_id);
+        if !seen.insert(id.clone()) {
+            continue;
+        }
+        let color = match g.get("color").and_then(Value::as_str) {
+            Some(c) if hex_ok(c) => c.to_uppercase(),
+            _ => "#7C8499".to_string(),
+        };
+        groups.push(Group { id, name, color });
+    }
+    groups.truncate(GROUP_MAX);
+    let known: HashSet<String> = groups.iter().map(|g| g.id.clone()).collect();
+
+    let mut events = vec![];
+    for e in list("events").iter().filter(|e| e.is_object()) {
+        let date = clean_date(e.get("date"));
+        if date.is_empty() {
+            continue;
+        }
+        let max = clean_num(e.get("max")).filter(|m| *m > 0.0).unwrap_or(100.0);
+        events.push(Event {
+            id: clean_id(e.get("id"), new_id),
+            kind: match e.get("type").and_then(Value::as_str) {
+                Some(k) if KINDS.contains(&k) => k.to_string(),
+                _ => "other".to_string(),
+            },
+            title: text(e.get("title"), 120),
+            course: text(e.get("course"), 60),
+            end_date: clean_date(e.get("endDate")),
+            time: match e.get("time").and_then(Value::as_str) {
+                Some(t) if time_ok(t) => t.to_string(),
+                _ => String::new(),
+            },
+            score: clean_num(e.get("score")),
+            max,
+            note: text(e.get("note"), 500),
+            group: e.get("group").and_then(Value::as_str).filter(|g| known.contains(*g)).map(str::to_string),
+            sample: e.get("sample") == Some(&Value::Bool(true)),
+            date,
+        });
+    }
+
+    let mut tasks = vec![];
+    for t in list("tasks").iter().filter(|t| t.is_object()) {
+        let due = clean_date(t.get("due"));
+        if due.is_empty() {
+            continue;
+        }
+        tasks.push(Task {
+            id: clean_id(t.get("id"), new_id),
+            title: text(t.get("title"), 120),
+            course: text(t.get("course"), 60),
+            done: t.get("done") == Some(&Value::Bool(true)),
+            note: text(t.get("note"), 500),
+            sample: t.get("sample") == Some(&Value::Bool(true)),
+            due,
+        });
+    }
+
+    let mut links = vec![];
+    for l in list("links").iter().filter(|l| l.is_object()) {
+        let Some(url) = l.get("url").and_then(Value::as_str).map(str::trim).filter(|u| link_ok(u)) else { continue };
+        let name = text(l.get("name"), 40);
+        links.push(Link {
+            id: clean_id(l.get("id"), new_id),
+            name: if name.is_empty() { host_of(url) } else { name },
+            url: url.to_string(),
+            sample: l.get("sample") == Some(&Value::Bool(true)),
+        });
+    }
+    State { v: 1, events, tasks, links, groups }
+}
+
+// ---------- reading the planner ----------
+
+/// Rounded to one decimal, like the classic page.
+pub fn pct(score: f64, max: f64) -> f64 {
+    if max > 0.0 { (score / max * 1000.0).round() / 10.0 } else { 0.0 }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Item {
+    pub kind: String,
+    pub is_task: bool,
+    pub id: String,
+    pub title: String,
+    pub course: String,
+    pub time: String,
+    pub span: bool,
+    pub first: bool,
+    pub done: bool,
+}
+
+impl State {
+    pub fn pending_tasks(&self) -> Vec<&Task> {
+        let mut v: Vec<&Task> = self.tasks.iter().filter(|t| !t.done).collect();
+        v.sort_by(|a, b| a.due.cmp(&b.due).then_with(|| a.title.cmp(&b.title)));
+        v
+    }
+
+    pub fn graded(&self) -> Vec<&Event> {
+        self.events.iter().filter(|e| e.kind == "exam" && e.score.is_some() && e.max > 0.0).collect()
+    }
+
+    /// Mean of the graded exams' percentages, one decimal; `None` when nothing is graded.
+    pub fn average(list: &[&Event]) -> Option<f64> {
+        if list.is_empty() {
+            return None;
+        }
+        let sum: f64 = list.iter().map(|e| e.score.unwrap_or(0.0) / e.max * 100.0).sum();
+        Some((sum / list.len() as f64 * 10.0).round() / 10.0)
+    }
+
+    pub fn courses(&self) -> Vec<String> {
+        let mut v: Vec<String> = vec![];
+        for c in self.events.iter().map(|e| &e.course).chain(self.tasks.iter().map(|t| &t.course)) {
+            if !c.is_empty() && !v.contains(c) {
+                v.push(c.clone());
+            }
+        }
+        v.sort();
+        v
+    }
+
+    /// Everything on one day: events that cover it and tasks due on it, timed ones first.
+    pub fn items_on(&self, date: &str) -> Vec<Item> {
+        let mut out = vec![];
+        for e in &self.events {
+            let end = if !e.end_date.is_empty() && e.end_date >= e.date { &e.end_date } else { &e.date };
+            if date >= e.date.as_str() && date <= end.as_str() {
+                out.push(Item { kind: e.kind.clone(), is_task: false, id: e.id.clone(), title: e.title.clone(), course: e.course.clone(), time: e.time.clone(), span: *end != e.date, first: date == e.date, done: false });
+            }
+        }
+        for t in self.tasks.iter().filter(|t| t.due == date) {
+            out.push(Item { kind: "assignment".into(), is_task: true, id: t.id.clone(), title: t.title.clone(), course: t.course.clone(), time: String::new(), span: false, first: true, done: t.done });
+        }
+        out.sort_by(|a, b| match (a.time.is_empty(), b.time.is_empty()) {
+            (false, true) => std::cmp::Ordering::Less,
+            (true, false) => std::cmp::Ordering::Greater,
+            _ => a.time.cmp(&b.time).then_with(|| a.title.cmp(&b.title)),
+        });
+        out
+    }
+
+    /// From today for `days` more days. Done tasks are left out; a multi-day event shows on its first day (or today).
+    pub fn upcoming(&self, today: &str, days: i64) -> Vec<(String, Item)> {
+        let mut out = vec![];
+        for i in 0..=days {
+            let d = add_days(today, i);
+            for it in self.items_on(&d) {
+                if (it.is_task && it.done) || (it.span && !it.first && i > 0) {
+                    continue;
+                }
+                out.push((d.clone(), it));
+            }
+        }
+        out
+    }
+}
+
+// ---------- changing the planner ----------
+
+#[derive(Clone, Debug, Default)]
+pub struct NewItem {
+    pub kind: String,
+    pub title: String,
+    pub course: String,
+    pub date: String,
+    pub end_date: String,
+    pub time: String,
+    pub score: String,
+    pub max: String,
+}
+
+impl State {
+    /// Adds an assignment (as a task) or an exam, project or other event. The error is a translation key.
+    pub fn add_item(&mut self, id: String, n: &NewItem) -> Result<(), &'static str> {
+        let title: String = n.title.trim().chars().take(120).collect();
+        if title.is_empty() {
+            return Err("md.errTitle");
+        }
+        if day_num(&n.date).is_none() {
+            return Err("md.errDate");
+        }
+        let course: String = n.course.trim().chars().take(60).collect();
+        if n.kind == "assignment" {
+            self.tasks.push(Task { id, title, course, due: n.date.clone(), done: false, note: String::new(), sample: false });
+            return Ok(());
+        }
+        let end_date = if day_num(&n.end_date).is_some() { n.end_date.clone() } else { String::new() };
+        if !end_date.is_empty() && end_date < n.date {
+            return Err("md.errEnd");
+        }
+        let score = score_of(&n.score)?;
+        let max = if n.max.trim().is_empty() { 100.0 } else { number(&n.max).filter(|m| *m > 0.0).ok_or("md.errMax")? };
+        let kind = if KINDS.contains(&n.kind.as_str()) { n.kind.clone() } else { "other".into() };
+        let time = if time_ok(&n.time) { n.time.clone() } else { String::new() };
+        self.events.push(Event { id, kind, title, course, date: n.date.clone(), end_date, time, score, max, note: String::new(), group: None, sample: false });
+        Ok(())
+    }
+
+    pub fn toggle_task(&mut self, id: &str) {
+        if let Some(t) = self.tasks.iter_mut().find(|t| t.id == id) {
+            t.done = !t.done;
+        }
+    }
+
+    pub fn delete_task(&mut self, id: &str) {
+        self.tasks.retain(|t| t.id != id);
+    }
+
+    pub fn delete_event(&mut self, id: &str) {
+        self.events.retain(|e| e.id != id);
+    }
+
+    /// Empty text clears the score.
+    pub fn set_score(&mut self, id: &str, text: &str) -> Result<(), &'static str> {
+        let score = score_of(text)?;
+        if let Some(e) = self.events.iter_mut().find(|e| e.id == id) {
+            e.score = score;
+        }
+        Ok(())
+    }
+}
+
+fn score_of(s: &str) -> Result<Option<f64>, &'static str> {
+    if s.trim().is_empty() {
+        return Ok(None);
+    }
+    match number(s) {
+        None => Err("md.errScore"),
+        Some(n) if n < 0.0 => Err("md.errNeg"),
+        Some(n) => Ok(Some(n)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn ids() -> impl FnMut() -> String {
+        let mut n = 0;
+        move || {
+            n += 1;
+            format!("n{n}")
+        }
+    }
+
+    fn state(v: Value) -> State {
+        normalize(Some(&v), &mut ids())
+    }
+
+    #[test]
+    fn dates_are_real_dates_only() {
+        assert!(day_num("2024-02-29").is_some());
+        for bad in ["2023-02-29", "2026-13-01", "2026-00-10", "2026-2-3", "2026/12/19", "", "2026-12-1é", "20261219"] {
+            assert!(day_num(bad).is_none(), "{bad}");
+        }
+        assert_eq!(day_num("1970-01-01"), Some(0));
+    }
+
+    #[test]
+    fn day_arithmetic_crosses_months_years_and_leap_days() {
+        assert_eq!(add_days("2026-12-19", 13), "2027-01-01");
+        assert_eq!(add_days("2024-02-28", 1), "2024-02-29");
+        assert_eq!(add_days("2023-02-28", 1), "2023-03-01");
+        assert_eq!(add_days("2026-01-01", -1), "2025-12-31");
+        assert_eq!(diff_days("2026-12-25", "2026-12-19"), 6);
+        assert_eq!(add_days("bad", 3), "bad");
+        for n in [-719_000, -1, 0, 1, 19_000, 2_900_000] {
+            assert_eq!(day_num(&ymd(n)), Some(n));
+        }
+    }
+
+    #[test]
+    fn weekdays_start_on_monday() {
+        assert_eq!(weekday("2026-12-19"), 5); // Saturday
+        assert_eq!(weekday("2026-12-21"), 0); // Monday
+        assert_eq!(weekday("2026-12-20"), 6); // Sunday
+        assert_eq!(weekday("1970-01-01"), 3); // Thursday
+    }
+
+    #[test]
+    fn month_grids_are_whole_weeks() {
+        let c = month_cells(2026, 12); // 1 Dec 2026 is a Tuesday, 31 days
+        assert_eq!(c.len() % 7, 0);
+        assert_eq!(c[0], None);
+        assert_eq!(c[1].as_deref(), Some("2026-12-01"));
+        assert_eq!(c.iter().flatten().count(), 31);
+        assert_eq!(month_cells(2024, 2).iter().flatten().count(), 29);
+        assert_eq!(shift_month(2026, 12, 1), (2027, 1));
+        assert_eq!(shift_month(2026, 1, -1), (2025, 12));
+        assert_eq!(shift_month(2026, 6, -18), (2024, 12));
+    }
+
+    #[test]
+    fn nothing_saved_is_an_empty_planner() {
+        assert_eq!(normalize(None, &mut ids()), State::default());
+        assert_eq!(state(json!([1, 2])), State::default());
+        assert_eq!(state(json!({"events": "x", "tasks": 5})), State::default());
+    }
+
+    #[test]
+    fn a_document_saved_by_the_classic_page_loads_and_saves_back_the_same() {
+        let saved = json!({
+            "v": 1,
+            "events": [
+                {"id":"e1","type":"exam","title":"Calculus midterm","course":"Calculus II","date":"2026-12-25","endDate":"","time":"10:00","score":null,"max":100.0,"note":"Ch 5 to 8","group":"g1"},
+                {"id":"e2","type":"project","title":"Project","course":"","date":"2026-12-20","endDate":"2027-01-05","time":"","score":88.5,"max":100.0,"note":"","sample":true}
+            ],
+            "tasks": [{"id":"t1","title":"Lab report","course":"Physics","due":"2026-12-21","done":false,"note":""}],
+            "links": [{"id":"l1","name":"Gmail","url":"https://mail.google.com/"}],
+            "groups": [{"id":"g1","name":"Medicine","color":"#D6336C"}]
+        });
+        let s = state(saved.clone());
+        assert_eq!(s.events.len(), 2);
+        assert_eq!(s.events[0].group.as_deref(), Some("g1"));
+        assert_eq!(serde_json::to_value(&s).unwrap(), saved);
+    }
+
+    #[test]
+    fn bad_parts_are_dropped_or_replaced_one_by_one() {
+        let s = state(json!({
+            "events": [
+                {"id":"<b>","type":"party","title":"T","date":"2026-02-30"},
+                {"id":"ok","type":"party","title":7,"date":"2026-12-25","max":-5,"score":"7,5","time":"9:00","group":"missing","note":"n"},
+                "text", null
+            ],
+            "tasks": [{"title":"no date"}, {"id":"t","title":"A","due":"2026-12-25","done":"yes"}],
+            "links": [{"name":"x","url":"javascript:alert(1)"}, {"url":"https://www.example.com/a"}, {"url":"https://localhost"}, {"url":"drive.google.com"}],
+            "groups": [{"id":"g","name":"  "}, {"id":"g","name":"A","color":"red"}, {"id":"g","name":"B"}]
+        }));
+        assert_eq!(s.events.len(), 1);
+        let e = &s.events[0];
+        assert_eq!((e.kind.as_str(), e.title.as_str(), e.max, e.score, e.time.as_str(), e.group.clone()), ("other", "7", 100.0, Some(7.5), "", None));
+        assert_eq!(s.tasks.len(), 1);
+        assert!(!s.tasks[0].done);
+        assert!(!s.tasks[0].id.is_empty());
+        assert_eq!(s.links.len(), 1);
+        assert_eq!(s.links[0].name, "example.com");
+        assert_eq!(s.groups, vec![Group { id: "g".into(), name: "A".into(), color: "#7C8499".into() }]);
+    }
+
+    #[test]
+    fn at_most_forty_groups() {
+        let g: Vec<Value> = (0..60).map(|i| json!({"id": format!("g{i}"), "name": format!("G{i}")})).collect();
+        assert_eq!(state(json!({ "groups": g })).groups.len(), 40);
+    }
+
+    #[test]
+    fn grades_average_and_percent() {
+        let s = state(json!({"events":[
+            {"id":"a","type":"exam","title":"A","date":"2026-12-01","score":88,"max":100},
+            {"id":"b","type":"exam","title":"B","date":"2026-12-02","score":41,"max":50},
+            {"id":"c","type":"exam","title":"C","date":"2026-12-03"},
+            {"id":"d","type":"project","title":"D","date":"2026-12-04","score":5,"max":10}
+        ]}));
+        let g = s.graded();
+        assert_eq!(g.len(), 2);
+        assert_eq!(State::average(&g), Some(85.0)); // (88 + 82) / 2
+        assert_eq!(State::average(&[]), None);
+        assert_eq!(pct(41.0, 50.0), 82.0);
+        assert_eq!(pct(1.0, 3.0), 33.3);
+        assert_eq!(pct(1.0, 0.0), 0.0);
+    }
+
+    fn planner() -> State {
+        state(json!({
+            "events": [
+                {"id":"x","type":"exam","title":"Exam","date":"2026-12-22","time":"10:00"},
+                {"id":"p","type":"project","title":"Project","date":"2026-12-17","endDate":"2026-12-24"}
+            ],
+            "tasks": [
+                {"id":"t1","title":"Late","due":"2026-12-18","done":false},
+                {"id":"t2","title":"Done","due":"2026-12-20","done":true},
+                {"id":"t3","title":"B task","due":"2026-12-22","done":false},
+                {"id":"t4","title":"A task","due":"2026-12-22","done":false}
+            ]
+        }))
+    }
+
+    #[test]
+    fn a_day_lists_timed_items_first_then_by_title() {
+        let t: Vec<String> = planner().items_on("2026-12-22").into_iter().map(|i| i.title).collect();
+        assert_eq!(t, ["Exam", "A task", "B task", "Project"]);
+    }
+
+    #[test]
+    fn upcoming_skips_done_tasks_and_repeats_no_span() {
+        let up = planner().upcoming("2026-12-19", 5);
+        let titles: Vec<&str> = up.iter().map(|(_, i)| i.title.as_str()).collect();
+        assert!(!titles.contains(&"Done"));
+        assert!(!titles.contains(&"Late")); // before today
+        // the project began on the 17th: it shows once, today, not on every day it runs
+        assert_eq!(titles.iter().filter(|t| **t == "Project").count(), 1);
+        assert_eq!(up[0].0, "2026-12-19");
+        let first_project = up.iter().find(|(_, i)| i.title == "Project").unwrap();
+        assert_eq!(first_project.0, "2026-12-19");
+    }
+
+    #[test]
+    fn pending_tasks_come_by_due_date_then_title() {
+        let s = planner();
+        let order: Vec<&str> = s.pending_tasks().iter().map(|t| t.title.as_str()).collect();
+        assert_eq!(order, ["Late", "A task", "B task"]);
+    }
+
+    #[test]
+    fn adding_checks_every_field_and_names_the_message() {
+        let mut s = State::default();
+        let base = NewItem { kind: "exam".into(), title: " Physics ".into(), date: "2026-12-25".into(), ..NewItem::default() };
+        let bad = |f: &dyn Fn(&mut NewItem)| { let mut n = base.clone(); f(&mut n); State::default().add_item("i".into(), &n) };
+        assert_eq!(bad(&|n| n.title = "  ".into()), Err("md.errTitle"));
+        assert_eq!(bad(&|n| n.date = "".into()), Err("md.errDate"));
+        assert_eq!(bad(&|n| n.end_date = "2026-12-01".into()), Err("md.errEnd"));
+        assert_eq!(bad(&|n| n.score = "abc".into()), Err("md.errScore"));
+        assert_eq!(bad(&|n| n.score = "-1".into()), Err("md.errNeg"));
+        assert_eq!(bad(&|n| n.max = "0".into()), Err("md.errMax"));
+        assert_eq!(s.add_item("e1".into(), &base), Ok(()));
+        assert_eq!((s.events[0].title.as_str(), s.events[0].max, s.events[0].score), ("Physics", 100.0, None));
+        let task = NewItem { kind: "assignment".into(), title: "Lab".into(), date: "2026-12-26".into(), course: " Physics ".into(), ..NewItem::default() };
+        assert_eq!(s.add_item("t1".into(), &task), Ok(()));
+        assert_eq!((s.tasks[0].due.as_str(), s.tasks[0].course.as_str()), ("2026-12-26", "Physics"));
+    }
+
+    #[test]
+    fn tasks_toggle_and_delete_and_scores_set_and_clear() {
+        let mut s = planner();
+        s.toggle_task("t1");
+        assert!(s.tasks[0].done);
+        s.toggle_task("t1");
+        assert!(!s.tasks[0].done);
+        s.toggle_task("nope");
+        s.delete_task("t1");
+        assert_eq!(s.tasks.len(), 3);
+        assert_eq!(s.set_score("x", "7,5"), Ok(()));
+        assert_eq!(s.events[0].score, Some(7.5));
+        assert_eq!(s.set_score("x", "-2"), Err("md.errNeg"));
+        assert_eq!(s.events[0].score, Some(7.5)); // a refused score changes nothing
+        assert_eq!(s.set_score("x", ""), Ok(()));
+        assert_eq!(s.events[0].score, None);
+        s.delete_event("x");
+        assert_eq!(s.events.len(), 1);
+    }
+
+    #[test]
+    fn courses_are_listed_once_and_sorted() {
+        let s = state(json!({"events":[{"id":"a","title":"a","date":"2026-12-01","course":"Physics"}],"tasks":[{"id":"b","title":"b","due":"2026-12-01","course":"Art"},{"id":"c","title":"c","due":"2026-12-01","course":"Physics"}]}));
+        assert_eq!(s.courses(), ["Art", "Physics"]);
+    }
+}

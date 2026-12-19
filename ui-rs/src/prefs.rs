@@ -71,11 +71,11 @@ impl Default for Prefs {
     }
 }
 
-fn hex_ok(s: &str) -> bool {
+pub fn hex_ok(s: &str) -> bool {
     s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-fn time_ok(s: &str) -> bool {
+pub fn time_ok(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 5 && b[2] == b':' && [0, 1, 3, 4].iter().all(|&i| b[i].is_ascii_digit())
 }
