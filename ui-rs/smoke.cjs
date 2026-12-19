@@ -142,7 +142,7 @@ const SEED = {
   await gcard.getByRole('button', { name: 'Delete Birthdays', exact: true }).click();
   await gcard.getByRole('button', { name: 'Yes', exact: true }).click();
   doc = await saved();
-  check('deleting a group keeps its items', doc.groups.length === 1 && doc.events.some(e => e.title === 'Mum birthday' && e.group === ''), JSON.stringify(doc.events.map(e => e.group)));
+  check('deleting a group keeps its items', doc.groups.length === 1 && doc.events.some(e => e.title === 'Mum birthday' && !e.group), JSON.stringify(doc.events.map(e => e.group)));
 
   // 6d. Shortcuts: add, a bad address, move, remove
   await go('Shortcuts');
