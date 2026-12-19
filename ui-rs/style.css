@@ -1,0 +1,102 @@
+/* Study Desk interface in Rust, stage 1. Colours match the classic page (app/index.html). */
+:root{
+  --bg:#F3F5F8; --surface:#FFFFFF; --ink:#252525; --muted:#5F6B85; --line:#E0E4EC;
+  --accent:#2540D9; --accent-ink:#FFFFFF; --accent-soft:#E8ECFD;
+  --f-display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --f-body:"Figtree","Segoe UI",system-ui,sans-serif;
+  --side:244px; --r:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#252525; --surface:#2F2F2F; --ink:#EDEDED; --muted:#A8ABB3; --line:#404040;
+    --accent:#8393FF; --accent-ink:#252525; --accent-soft:#30365A; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#252525; --surface:#2F2F2F; --ink:#EDEDED; --muted:#A8ABB3; --line:#404040;
+  --accent:#8393FF; --accent-ink:#252525; --accent-soft:#30365A; color-scheme:dark;
+}
+:root[data-round="sharp"]{--r:4px}
+:root[data-round="round"]{--r:20px}
+:root[data-motion="off"] *{transition:none!important;animation:none!important}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{
+  margin:0; min-height:100vh; color:var(--ink); font:15px/1.6 var(--f-body);
+  background:var(--bgx-img,none) var(--bgx-col,var(--bg)); background-attachment:fixed;
+}
+h1,h2{font-family:var(--f-display); margin:0 0 .3em; line-height:1.2}
+h1{font-size:1.8rem} h2{font-size:1.2rem}
+.muted,small.muted{color:var(--muted)}
+p{margin:.2em 0 1em}
+
+.shell{display:flex; min-height:100vh}
+.side{
+  position:sticky; top:0; align-self:flex-start; width:var(--side); height:100vh; padding:20px 14px;
+  display:flex; flex-direction:column; gap:12px; border-inline-end:1px solid var(--line);
+  background:color-mix(in srgb,var(--surface) 70%,transparent);
+}
+:root[data-glass="on"] .side{backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4)}
+:root[data-glass="off"] .side{background:var(--surface)}
+.brand{font:700 1.2rem var(--f-display); padding:4px 10px 12px}
+.nav-list{display:flex; flex-direction:column; gap:4px; flex:1}
+.nav-btn{
+  text-align:start; padding:10px 12px; border:0; border-radius:var(--r); background:none; color:var(--ink);
+  font:inherit; cursor:pointer;
+}
+.nav-btn:hover{background:var(--accent-soft)}
+.nav-btn[aria-current="page"]{background:var(--accent); color:var(--accent-ink); font-weight:600}
+.theme-btn{
+  align-self:flex-start; width:40px; height:40px; border-radius:50%; border:1px solid var(--line);
+  background:var(--surface); color:var(--ink); font-size:18px; cursor:pointer;
+}
+.pane{flex:1; min-width:0; padding:32px clamp(16px,4vw,48px); max-width:860px}
+
+.card{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:18px 20px; margin:16px 0}
+.row{display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 0; border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row-text{display:flex; flex-direction:column; min-width:0}
+.row-ctl{flex-shrink:0; max-width:60%}
+.row-pair{display:flex; gap:16px; padding:8px 0}
+.row-pair label{display:flex; gap:8px; align-items:center}
+
+.seg{display:inline-flex; flex-wrap:wrap; gap:4px; padding:3px; border:1px solid var(--line); border-radius:calc(var(--r) + 3px); background:var(--bg)}
+.seg button{border:0; background:none; color:var(--ink); font:inherit; padding:6px 12px; border-radius:var(--r); cursor:pointer}
+.seg button.on{background:var(--accent); color:var(--accent-ink); font-weight:600}
+.swatches{display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end}
+.sw{width:28px; height:28px; border-radius:50%; border:2px solid var(--line); background:var(--sw,transparent); cursor:pointer; padding:0}
+.sw.none{background:repeating-linear-gradient(45deg,var(--line) 0 4px,transparent 4px 8px)}
+.sw.on{outline:3px solid var(--accent); outline-offset:2px}
+.slider{display:flex; align-items:center; gap:10px}
+.slider input{width:min(220px,40vw); accent-color:var(--accent)}
+.slider output{min-width:3ch; font-variant-numeric:tabular-nums; color:var(--muted)}
+.switch{appearance:none; width:44px; height:26px; border-radius:13px; background:var(--line); position:relative; cursor:pointer; transition:background .2s}
+.switch::after{content:""; position:absolute; top:3px; inset-inline-start:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:transform .2s}
+.switch:checked{background:var(--accent)}
+.switch:checked::after{transform:translateX(18px)}
+:root[dir="rtl"] .switch:checked::after{transform:translateX(-18px)}
+.btn{margin-top:12px; padding:9px 16px; border-radius:var(--r); border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit; cursor:pointer}
+.btn:hover{background:var(--accent-soft)}
+.field{display:flex; flex-direction:column; gap:6px; max-width:320px}
+.field select{padding:9px 10px; border-radius:var(--r); border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+
+/* phone: the menu becomes a bar along the bottom */
+@media (max-width:700px){
+  .shell{flex-direction:column}
+  .pane{padding:20px 16px calc(96px + env(safe-area-inset-bottom,0px))}
+  .side{
+    position:fixed; inset:auto 0 0 0; width:auto; height:auto; flex-direction:row; align-items:center; z-index:5;
+    padding:8px max(8px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px));
+    border-inline-end:0; border-top:1px solid var(--line);
+  }
+  .brand{display:none}
+  .nav-list{flex-direction:row; justify-content:space-around; overflow-x:auto}
+  .nav-btn{padding:8px 10px; font-size:13px; text-align:center}
+  .theme-btn{width:36px; height:36px}
+  .row{flex-direction:column; align-items:flex-start}
+  .row-ctl{max-width:100%}
+  .swatches{justify-content:flex-start}
+}

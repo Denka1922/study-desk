@@ -14,3 +14,7 @@ __pycache__/
 src-tauri/target/
 src-tauri/dist/
 src-tauri/gen/
+
+# Rust interface build output
+ui-rs/target/
+ui-rs/dist/

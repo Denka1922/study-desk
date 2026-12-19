@@ -1,0 +1,5 @@
+[build]
+target = "index.html"
+dist = "dist"
+# relative paths, so the page also loads from a phone's app folder and from the desktop program
+public_url = "./"

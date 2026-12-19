@@ -1,0 +1,44 @@
+name: Rust interface
+
+on:
+  push:
+    branches: [main]
+    paths: ['ui-rs/**', 'app/lang/**', '.github/workflows/ui-rs.yml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ui-rs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ui-rs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust, the WebAssembly target and the same checks as everywhere else
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default stable
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo check --locked --target wasm32-unknown-unknown
+      - name: Trunk
+        run: |
+          curl -fsSL https://github.com/trunk-rs/trunk/releases/latest/download/trunk-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build the interface
+        run: trunk build --release --locked
+      - name: The built page has the page, the program and the style
+        run: |
+          ls -la dist
+          test -f dist/index.html
+          ls dist/*.wasm dist/*.js dist/*.css
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-rs-dist
+          path: ui-rs/dist
