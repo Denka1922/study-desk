@@ -203,3 +203,25 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .m-top{display:flex; justify-content:space-between; align-items:baseline}
 .m-top h3{margin:0; font-size:1rem}
 .mono{font-variant-numeric:tabular-nums}
+
+/* sync dialog */
+.overlay{position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; padding:16px}
+.modal{background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:var(--r); padding:20px; width:min(420px,100%); max-height:90vh; overflow:auto}
+.modal h2{margin:0 0 8px; font-size:1.15rem}
+.sync-btn{display:flex; align-items:center; gap:8px}
+.dot.sy-connected{background:var(--project)}
+.dot.sy-waiting{background:var(--assign)}
+.dot.sy-error{background:var(--danger)}
+.dot.sy-off{background:var(--other)}
+.sy-status{display:flex; align-items:center; gap:8px; margin:8px 0}
+.sy-status.error{color:var(--danger)}
+.qr{display:flex; justify-content:center; padding:12px; background:#fff; border-radius:var(--r); margin:8px 0}
+.qr svg{width:220px; height:220px}
+.code{word-break:break-all; font-size:11px; max-height:5em; overflow:auto}
+.scan{display:none; margin:8px 0}
+.scan.on{display:block}
+.scan video{width:100%; border-radius:var(--r); background:#000}
+.radio{display:flex; gap:8px; align-items:center; margin:4px 0}
+.radio input{width:auto}
+.field textarea{padding:9px 10px; border-radius:var(--r); border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit; width:100%; min-width:0}
+fieldset.field{border:0; padding:0; margin:8px 0}

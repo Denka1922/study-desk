@@ -303,6 +303,114 @@ const SEED = {
   check('the phone view has no console errors', phprob.length === 0, phprob.join(' | '));
   await ph.close();
 
+  // 12. sync: a stand-in PC program (window.studyDesk.sync) and a stand-in phone (Capacitor's native HTTP) talking through node,
+  //     with the same sealed messages the real program and the relay use (desktop/sync/crypto.js)
+  const sc = require('../desktop/sync/crypto.js');
+  const pcCtx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
+  await pcCtx.addInitScript(([key, doc]) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(doc));
+    window.__published = [];
+    window.__started = null;
+    window.studyDesk = { sync: {
+      start: async a => { window.__started = a; return { port: 47821, addresses: ['192.168.1.20'] }; },
+      stop: async () => {}, forget: async () => { window.__forgot = true; }, status: async () => ({}),
+      publish: async a => { window.__published.push(a.rev); },
+      onRequest: cb => { window.__req = cb; return () => {}; },
+      onStatus: cb => { window.__status = cb; return () => {}; },
+    } };
+  }, [KEY, SEED]);
+  const pcPage = await pcCtx.newPage();
+  const pcprob = [];
+  pcPage.on('pageerror', e => pcprob.push('pageerror: ' + e.message));
+  pcPage.on('console', m => { if (m.type() === 'error') pcprob.push('console: ' + m.text()); });
+  await pcPage.goto(BASE);
+  await pcPage.locator('.side').waitFor({ timeout: 20000 });
+  await pcPage.getByRole('button', { name: 'Sync', exact: true }).click();
+  await pcPage.getByRole('button', { name: 'Show QR code', exact: true }).click();
+  await pcPage.locator('.qr svg').waitFor({ timeout: 10000 });
+  const code = (await pcPage.locator('.code').innerText()).trim();
+  check('the PC shows a pairing code and a QR picture', code.startsWith('SDSYNC1.') && await pcPage.locator('.qr svg').count() === 1);
+  const started = await pcPage.evaluate(() => window.__started);
+  check('the program is told to start with the mode and a device id', started.mode === 'wifi' && /^[0-9a-f]{16}$/.test(started.deviceId) && started.secretB64.length > 40);
+  await pcPage.waitForFunction(() => window.__published.length > 0);
+  const pairing = JSON.parse(Buffer.from(code.slice(8), 'base64url').toString());
+  check('the code carries the address the program reported', pairing.p === 47821 && pairing.a.join() === '192.168.1.20' && pairing.m === 'wifi');
+  const keys = sc.deriveKeys(Buffer.from(pairing.s, 'base64url'));
+
+  const pone = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
+  await pone.addInitScript(([key]) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ v: 1, events: [], tasks: [{ id: 't9', title: 'Phone only task', course: '', due: '', done: false, note: '' }], links: [], groups: [] }));
+    window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorHttp: { request: o => window.__http(o) } } };
+  }, [KEY]);
+  await pone.exposeFunction('__http', async o => {
+    if (o.url !== 'http://192.168.1.20:47821/v1/x') throw new Error('no route to ' + o.url);
+    const msg = sc.open(keys, o.data);
+    let reply;
+    if (msg.op === 'hello') reply = { ok: true, nonce: msg.nonce };
+    else if (msg.op === 'peek') reply = { ok: true, rev: (await pcPage.evaluate(() => window.__published.at(-1))) };
+    else if (msg.op === 'sync') { const r = await pcPage.evaluate(m => window.__req(m), { op: 'sync', rev: msg.rev, doc: msg.doc }); reply = { ok: true, ...r }; }
+    else throw new Error('unknown op');
+    return { status: 200, data: sc.seal(keys, reply) };
+  });
+  const phone = await pone.newPage();
+  const pnprob = [];
+  phone.on('pageerror', e => pnprob.push('pageerror: ' + e.message));
+  phone.on('console', m => { if (m.type() === 'error') pnprob.push('console: ' + m.text()); });
+  await phone.goto(BASE);
+  await phone.locator('.side').waitFor({ timeout: 20000 });
+  await phone.getByRole('button', { name: 'Sync', exact: true }).click();
+  await phone.getByRole('button', { name: 'Connect', exact: true }).waitFor();
+  await phone.getByLabel('Pairing code', { exact: true }).fill('SDSYNC1.nonsense');
+  await phone.getByRole('button', { name: 'Connect', exact: true }).click();
+  await phone.getByText('That is not a Study Desk pairing code.', { exact: false }).waitFor();
+  check('a wrong code is refused with a message', true);
+  await phone.getByLabel('Pairing code', { exact: true }).fill(code);
+  await phone.getByRole('button', { name: 'Connect', exact: true }).click();
+  await phone.getByText(/^Synced \d\d:\d\d$/).waitFor({ timeout: 30000 });
+  check('the phone connects and reports a sync time', true);
+  await phone.getByRole('button', { name: 'Close', exact: true }).click();
+  check('the phone got the PC task', await phone.getByText('Physics lab report').count() > 0);
+  const savedConn = await phone.evaluate(() => JSON.parse(localStorage.getItem('sd-sync-conn')));
+  check('the phone remembers the connection and the PC address', savedConn.role === 'phone' && savedConn.last === '192.168.1.20:47821');
+  await pcPage.getByRole('button', { name: 'Close', exact: true }).click();
+  await pcPage.getByRole('button', { name: 'To-Do', exact: true }).click();
+  await pcPage.getByText('Phone only task').waitFor({ timeout: 10000 });
+  check('the PC got the phone task', true);
+  const pcSaved = await pcPage.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
+  check('both devices hold both tasks', pcSaved.tasks.length === 2 && pcSaved.links.length === 1 && pcSaved.groups.length === 1);
+
+  await pcPage.getByLabel('Title', { exact: true }).fill('Added on the PC');
+  await pcPage.getByRole('button', { name: 'Add', exact: true }).click();
+  await pcPage.waitForFunction(n => window.__published.length > n, 1);
+  await phone.getByRole('button', { name: 'Sync', exact: true }).click();
+  await phone.getByRole('button', { name: 'Sync now', exact: true }).click();
+  await phone.getByRole('button', { name: 'Close', exact: true }).click();
+  await phone.getByRole('button', { name: 'To-Do', exact: true }).click();
+  await phone.getByText('Added on the PC').waitFor({ timeout: 15000 });
+  check('a change on the PC reaches the phone', true);
+  await phone.getByLabel('Title', { exact: true }).fill('Added on the phone');
+  await phone.getByRole('button', { name: 'Add', exact: true }).click();
+  await pcPage.getByText('Added on the phone').waitFor({ timeout: 20000 });
+  check('a change on the phone reaches the PC', true);
+  await phone.getByRole('button', { name: 'Delete Phone only task' }).click();
+  await phone.getByRole('button', { name: 'Yes', exact: true }).click();
+  await pcPage.getByText('Phone only task').waitFor({ state: 'detached', timeout: 20000 });
+  check('a deletion on the phone reaches the PC', true);
+
+  await phone.getByRole('button', { name: 'Sync', exact: true }).click();
+  await phone.getByRole('button', { name: 'Stop syncing', exact: true }).first().click();
+  await phone.getByRole('button', { name: 'Stop syncing', exact: true }).last().click();
+  await phone.getByRole('button', { name: 'Connect', exact: true }).waitFor();
+  check('stopping forgets the connection on the phone', (await phone.evaluate(() => localStorage.getItem('sd-sync-conn'))) === null);
+  await pcPage.getByRole('button', { name: 'Sync', exact: true }).click();
+  await pcPage.getByRole('button', { name: 'Stop syncing', exact: true }).first().click();
+  await pcPage.getByRole('button', { name: 'Stop syncing', exact: true }).last().click();
+  await pcPage.getByRole('button', { name: 'Show QR code', exact: true }).waitFor();
+  check('stopping on the PC tells the program to forget', await pcPage.evaluate(() => window.__forgot === true));
+  check('the PC and phone views have no console errors', pcprob.length === 0 && pnprob.length === 0, pcprob.concat(pnprob).join(' | '));
+  await pone.close();
+  await pcCtx.close();
+
   check('no console errors or crashes', problems.length === 0, problems.join(' | '));
   await browser.close();
   if (failures.length) { console.error(`\n${failures.length} failed: ${failures.join('; ')}`); process.exit(1); }

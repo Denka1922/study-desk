@@ -4,7 +4,7 @@
 
 use js_sys::{Function, Reflect};
 use serde_json::Value;
-use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 
 /// What a failed call gives back. `kind` and `suggestion` only come from the AI and voice parts.
@@ -40,11 +40,11 @@ pub fn has_plugin(plugin: &str, names: &[&str]) -> bool {
     offers(&format!("Capacitor.Plugins.{plugin}"), names)
 }
 
-fn to_js(v: &Value) -> JsValue {
+pub fn to_js(v: &Value) -> JsValue {
     js_sys::JSON::parse(&v.to_string()).unwrap_or(JsValue::NULL)
 }
 
-fn from_js(v: &JsValue) -> Value {
+pub fn from_js(v: &JsValue) -> Value {
     js_sys::JSON::stringify(v).ok().and_then(|s| s.as_string()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null)
 }
 
@@ -100,4 +100,38 @@ pub fn set_limit_gb(g: f64) {
     if let Some(s) = store() {
         let _ = s.set_item(LIMIT_KEY, &serde_json::json!({ "limitGb": g }).to_string());
     }
+}
+
+// ---------- the phone app ----------
+
+/// True inside the Android app (Capacitor with its native HTTP plugin).
+pub fn native_phone() -> bool {
+    let Some(c) = walk("Capacitor") else { return false };
+    let on = get(&c, "isNativePlatform").and_then(|f| f.dyn_into::<Function>().ok()).and_then(|f| f.call0(&c).ok());
+    on.is_some_and(|v| v.is_truthy()) && has_plugin("CapacitorHttp", &["request"])
+}
+
+// ---------- events from the program ----------
+
+/// A listener given to the program. Dropping it (or calling `stop`) stops the events.
+pub struct Subscription {
+    stop: Option<Function>,
+    _cb: Closure<dyn FnMut(JsValue) -> JsValue>,
+}
+
+impl Subscription {
+    pub fn stop(self) {
+        if let Some(f) = &self.stop {
+            let _ = f.call0(&JsValue::NULL);
+        }
+    }
+}
+
+/// `window.studyDesk.<path>.<name>(cb)`; the program calls `cb` with each event and, for requests, waits for the
+/// promise `cb` returns. `name` is one of the `on…` functions, which return a function that stops listening.
+pub fn subscribe(path: &str, name: &str, cb: Closure<dyn FnMut(JsValue) -> JsValue>) -> Option<Subscription> {
+    let obj = walk(&format!("studyDesk.{path}"))?;
+    let f: Function = get(&obj, name)?.dyn_into().ok()?;
+    let stop = f.call1(&obj, cb.as_ref()).ok().and_then(|r| r.dyn_into::<Function>().ok());
+    Some(Subscription { stop, _cb: cb })
 }

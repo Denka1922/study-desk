@@ -290,6 +290,8 @@ pub fn App() -> impl IntoView {
     if reminders::available() {
         reminders::keep_in_step(state, prefs, lang);
     }
+    let sync = crate::syncrt::Link::new(state);
+    crate::syncrt::boot(sync);
 
     let tx = move |key: &'static str| i18n::t(&lang.get(), key, &[]);
 
@@ -314,6 +316,7 @@ pub fn App() -> impl IntoView {
                         })
                         .collect_view()}
                 </div>
+                {crate::syncui::button(lang, sync)}
                 <button
                     type="button"
                     class="theme-btn"

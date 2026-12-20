@@ -11,3 +11,8 @@ pub mod model;
 pub mod prefs;
 pub mod reminders;
 pub mod screens;
+pub mod syncdoc;
+pub mod syncrt;
+pub mod syncui;
+#[path = "../../src-tauri/core/src/sync_crypto.rs"]
+pub mod sync_crypto;
