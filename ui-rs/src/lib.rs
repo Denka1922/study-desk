@@ -2,6 +2,7 @@
 //! `app` is the Leptos page that is compiled to WebAssembly.
 
 pub mod app;
+pub mod ai_core;
 pub mod bridge;
 pub mod color;
 pub mod device;

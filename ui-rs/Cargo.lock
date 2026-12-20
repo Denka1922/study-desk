@@ -1563,6 +1563,7 @@ dependencies = [
  "leptos",
  "qrcode",
  "rand",
+ "regex",
  "rqrr",
  "serde",
  "serde_json",
