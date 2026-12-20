@@ -517,4 +517,27 @@ mod tests {
         assert!(Conn::from_code("SDSYNC1.@@@").is_none() && Conn::from_code("hello").is_none());
         assert!(relay_ok("https://a.b-c.dev:8080/x/y") && !relay_ok("https://") && !relay_ok("https://a b.com") && !relay_ok("https://a.com?x=1"));
     }
+
+    /// The same steps the PC and the phone take at their first sync (what the browser test does with two seeded planners).
+    #[test]
+    fn two_devices_with_different_tasks_end_up_with_both() {
+        let mk = |t: Value| model::normalize(Some(&json!({"events":[],"tasks":[t],"links":[],"groups":[]})), &mut || "x".into());
+        let pc = mk(json!({"id":"t1","title":"Physics lab report","course":"Physics","due":"2026-12-22","done":false,"note":""}));
+        let ph = mk(json!({"id":"t9","title":"Phone only task","course":"","due":"2026-12-24","done":false,"note":""}));
+        let now = 1_800_000_000_000u64;
+        let doc = |st: &State| {
+            let mut m = Meta::default();
+            let cur = items_of(st);
+            m.scan(&cur, None, now);
+            m.doc(&cur)
+        };
+        let (pd, hd) = (doc(&pc), doc(&ph));
+        assert_eq!(hd.items.len(), 1, "the phone task must be in the phone document");
+        let remote = clean(&hd.to_value()).expect("clean");
+        let merged = merge(&pd, &remote, now);
+        assert_eq!(merged.items.len(), 2);
+        let mut meta = Meta::default();
+        let next = apply(&merged, &pc, &mut meta);
+        assert_eq!(next.tasks.len(), 2, "{:?}", next.tasks.iter().map(|t| &t.title).collect::<Vec<_>>());
+    }
 }

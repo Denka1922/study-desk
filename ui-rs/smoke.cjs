@@ -338,10 +338,10 @@ const SEED = {
   const keys = sc.deriveKeys(Buffer.from(pairing.s, 'base64url'));
 
   const pone = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
-  await pone.addInitScript(([key]) => {
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ v: 1, events: [], tasks: [{ id: 't9', title: 'Phone only task', course: '', due: '', done: false, note: '' }], links: [], groups: [] }));
+  await pone.addInitScript(([key, due]) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ v: 1, events: [], tasks: [{ id: 't9', title: 'Phone only task', course: '', due, done: false, note: '' }], links: [], groups: [] }));
     window.Capacitor = { isNativePlatform: () => true, Plugins: { CapacitorHttp: { request: o => window.__http(o) } } };
-  }, [KEY]);
+  }, [KEY, plus(3)]);
   await pone.exposeFunction('__http', async o => {
     if (o.url !== 'http://192.168.1.20:47821/v1/x') throw new Error('no route to ' + o.url);
     const msg = sc.open(keys, o.data);
