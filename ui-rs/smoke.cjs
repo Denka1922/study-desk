@@ -354,6 +354,8 @@ const SEED = {
   });
   const phone = await pone.newPage();
   const pnprob = [];
+  const phoneLog = [];
+  phone.on('console', m => phoneLog.push(m.type() + ': ' + m.text()));
   phone.on('pageerror', e => pnprob.push('pageerror: ' + e.message));
   phone.on('console', m => { if (m.type() === 'error') pnprob.push('console: ' + m.text()); });
   await phone.goto(BASE);
@@ -366,7 +368,12 @@ const SEED = {
   check('a wrong code is refused with a message', true);
   await phone.getByLabel('Pairing code', { exact: true }).fill(code);
   await phone.getByRole('button', { name: 'Connect', exact: true }).click();
-  await phone.getByText(/^Synced \d\d:\d\d$/).waitFor({ timeout: 30000 });
+  try { await phone.getByText(/^Synced \d\d:\d\d$/).waitFor({ timeout: 30000 }); } catch (e) {
+    console.log('phone dialog: ' + (await phone.locator('.modal').innerText()).replace(/\n+/g, ' | '));
+    console.log('phone log: ' + phoneLog.join(' | '));
+    console.log('phone saved conn: ' + (await phone.evaluate(() => localStorage.getItem('sd-sync-conn'))));
+    throw e;
+  }
   check('the phone connects and reports a sync time', true);
   await phone.getByRole('button', { name: 'Close', exact: true }).click();
   check('the phone got the PC task', await phone.getByText('Physics lab report').count() > 0);

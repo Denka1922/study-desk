@@ -368,21 +368,23 @@ async fn relay_cycle(s: Link, c: &Conn, keys: &Keys) -> Result<(), String> {
     Err("relay busy".into())
 }
 
+/// The timer's tick: a hidden page does not keep a connection busy.
+fn timer_tick(s: Link) {
+    if !web_sys::window().and_then(|w| w.document()).is_some_and(|d| d.hidden()) {
+        phone_tick(s);
+    }
+}
+
 pub fn phone_tick(s: Link) {
     if rt(|r| std::mem::replace(&mut r.busy, true)) {
         rt(|r| r.again = true);
         return;
     }
-    let hidden = web_sys::window().and_then(|w| w.document()).is_some_and(|d| d.hidden());
     let (conn, keys) = (s.conn.get_untracked(), rt(|r| r.keys.clone()));
     let (Some(c), Some(keys)) = (conn, keys) else {
         rt(|r| r.busy = false);
         return;
     };
-    if hidden {
-        rt(|r| r.busy = false);
-        return;
-    }
     spawn_local(async move {
         let r = match c.m.as_str() {
             "net" => relay_cycle(s, &c, &keys).await,
@@ -466,8 +468,9 @@ pub async fn start(s: Link, mut conn: Conn) -> Result<(), String> {
         }
         Some("phone") => {
             set_status(s, "waiting", "Connecting…", None);
+            save_conn(Some(&conn));
             let every = if conn.m == "net" { 20_000 } else { 5_000 };
-            let h = set_interval_with_handle(move || phone_tick(s), Duration::from_millis(every)).ok();
+            let h = set_interval_with_handle(move || timer_tick(s), Duration::from_millis(every)).ok();
             rt(|r| r.timer = h);
             phone_tick(s);
         }
