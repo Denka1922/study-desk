@@ -1,6 +1,7 @@
 //! The page: side menu, theme button, the planner screens (screens.rs) and Settings > Appearance and General.
 //! Settings are stored under the same keys as the classic page, so the two read each other's choices.
 
+use crate::devpanels;
 use crate::i18n;
 use crate::model::{self, State, STORE_KEY};
 use crate::screens::{self, Ctx, Page};
@@ -350,6 +351,7 @@ fn settings(lang: RwSignal<String>, theme: RwSignal<Theme>, prefs: RwSignal<Pref
         Tab::Look => look_panel(lang.get_untracked(), theme, prefs).into_any(),
         Tab::General => general_panel(lang, prefs).into_any(),
         Tab::Notify => bridge_panel(lang.get_untracked(), "nt.title", "nt.sub", "nt.phoneOnly").into_any(),
+        Tab::Perf if devpanels::available() => devpanels::performance(lang).into_any(),
         Tab::Perf => bridge_panel(lang.get_untracked(), "pf.title", "pf.sub", "pf.desktopOnly").into_any(),
     };
     view! {
@@ -541,7 +543,14 @@ fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>) -> impl IntoVie
             </label>
             {machine}
         </section>
-        {bridge_panel(l.clone(), "st.title", "st.sub", "st.desktopOnly")}
-        {bridge_panel(l.clone(), "fl.title", "fl.sub", "fl.desktopOnly")}
+        {if devpanels::available() {
+            view! { {devpanels::storage(lang)} {devpanels::files(lang)} }.into_any()
+        } else {
+            view! {
+                {bridge_panel(l.clone(), "st.title", "st.sub", "st.desktopOnly")}
+                {bridge_panel(l.clone(), "fl.title", "fl.sub", "fl.desktopOnly")}
+            }
+            .into_any()
+        }}
     }
 }

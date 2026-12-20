@@ -186,3 +186,20 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   .g-row .bar,.g-row .score-in{grid-column:1/-1}
   .cal-bar h2{font-size:1rem}
 }
+
+/* Settings cards that need the computer program */
+.st-item .t{flex:1; min-width:0}
+.st-item{flex-wrap:wrap}
+.st-path{display:block; font-size:12px; color:var(--muted); word-break:break-all}
+.st-sum{margin:8px 0}
+.st-seg{display:flex; height:12px; border-radius:6px; overflow:hidden; background:var(--line)}
+.st-seg i{display:block; height:100%}
+.st-legend{display:flex; flex-wrap:wrap; gap:6px 16px; margin-top:8px; font-size:13px}
+.st-legend b{display:inline-block; width:10px; height:10px; border-radius:50%; margin-inline-end:6px}
+.g-ai{background:#5B6CFF} .g-voice{background:#12A594} .g-listen{background:#E5A100} .g-cache{background:#8A8F9E}
+.st-kv{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px 16px; margin:12px 0}
+.st-kv dt{font-size:12px; color:var(--muted)} .st-kv dd{margin:0}
+.meter{padding:10px 0; border-top:1px solid var(--line)}
+.m-top{display:flex; justify-content:space-between; align-items:baseline}
+.m-top h3{margin:0; font-size:1rem}
+.mono{font-variant-numeric:tabular-nums}

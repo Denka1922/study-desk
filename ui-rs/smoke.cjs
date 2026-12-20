@@ -209,6 +209,58 @@ const SEED = {
   check('phone: no sideways scrolling', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await shot('phone-overview');
 
+  // 10. inside the computer program: a stand-in for window.studyDesk.settings, as Electron and Tauri give it
+  const prog = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
+  await prog.addInitScript(() => {
+    const items = [
+      { id: 'ai-model:small', group: 'ai', title: 'Small model', bytes: 2147483648, removable: true },
+      { id: 'voice-engine', group: 'voice', title: 'Voice engine (shared)', bytes: 52428800, removable: false },
+    ];
+    window.__removed = [];
+    window.__opened = [];
+    window.studyDesk = { settings: {
+      storage: async () => ({ items: items.filter(i => !window.__removed.includes(i.id)), usedBytes: items.filter(i => !window.__removed.includes(i.id)).reduce((n, i) => n + i.bytes, 0), freeBytes: 53687091200, diskBytes: 107374182400 }),
+      removeStorage: async a => { window.__removed.push(a.id); return { removed: a.id }; },
+      meters: async () => ({ at: 1, ram: { totalBytes: 17179869184, usedBytes: 8589934592, pct: 50 }, cpu: { pct: 12, cores: 8 }, gpu: { available: false, reason: 'mac', name: 'Test GPU', pct: null, vramUsedBytes: null, vramTotalBytes: null }, app: { ramBytes: 209715200, cpuPct: 3 } }),
+      filesInfo: async () => ({ version: '1.2.1', platform: 'win32', arch: 'x64', totalRamBytes: 17179869184, cores: 8, gpuName: '', versions: {}, folders: [
+        { id: 'program', title: 'Program', path: 'C:\\Study Desk', bytes: 104857600 }, { id: 'data', title: 'Your data', path: 'C:\\Users\\a\\data', bytes: 1048576 },
+        { id: 'ai', title: 'AI', path: 'C:\\ai', bytes: 0 }, { id: 'voice', title: 'Voice', path: 'C:\\voice', bytes: 0 }] }),
+      openFolder: async a => { window.__opened.push(a.id); return { opened: a.id }; },
+    } };
+  });
+  const pp = await prog.newPage();
+  const pprob = [];
+  pp.on('pageerror', e => pprob.push('pageerror: ' + e.message));
+  pp.on('console', m => { if (m.type() === 'error') pprob.push('console: ' + m.text()); });
+  await pp.goto(BASE);
+  await pp.locator('.side').waitFor({ timeout: 20000 });
+  await pp.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await pp.getByRole('button', { name: 'General', exact: true }).click();
+  await pp.getByText('Study Desk uses 2 GB', { exact: false }).waitFor({ timeout: 10000 });
+  check('Storage shows the total and the free space', await pp.getByText('50 GB is free', { exact: false }).count() > 0);
+  check('Storage lists a model and a shared item', await pp.getByText('Small model').count() > 0 && await pp.getByText('Shared by all voices').count() > 0);
+  await pp.getByRole('button', { name: 'Remove Small model', exact: true }).click();
+  check('removing asks first', await pp.getByText('Remove Small model? This frees 2 GB.').count() > 0 && (await pp.evaluate(() => window.__removed.length)) === 0);
+  await pp.getByRole('button', { name: 'Yes, remove', exact: true }).click();
+  await pp.getByText('Small model').waitFor({ state: 'detached', timeout: 10000 });
+  check('the program is asked to remove it, then the list refreshes', (await pp.evaluate(() => window.__removed)).join() === 'ai-model:small' && await pp.getByText('Small model').count() === 0);
+  await pp.getByLabel('Limit in GB', { exact: true }).fill('abc');
+  await pp.getByRole('button', { name: 'Save limit', exact: true }).click();
+  check('a bad download limit is refused', await pp.getByText('Type a number of GB', { exact: false }).count() > 0);
+  await pp.getByLabel('Limit in GB', { exact: true }).fill('20');
+  await pp.getByRole('button', { name: 'Save limit', exact: true }).click();
+  check('a download limit is saved like the classic page', (await pp.evaluate(() => JSON.parse(localStorage.getItem('study-desk-storage-v1')))).limitGb === 20);
+  check('Files shows the version, system and folders', await pp.getByText('Windows · x64 · 16 GB RAM · 8 CPU').count() > 0 && await pp.getByText('C:\\Study Desk').count() > 0);
+  await pp.getByRole('button', { name: 'Open the Program folder', exact: true }).click();
+  check('a folder is opened by name', (await pp.evaluate(() => window.__opened)).join() === 'program');
+  await pp.getByRole('button', { name: 'Performance', exact: true }).click();
+  await pp.getByText('Memory (RAM)').waitFor({ timeout: 10000 });
+  check('Performance shows the readings', await pp.getByText('8 GB of 16 GB').count() > 0 && await pp.getByText('Mac does not let apps read graphics usage.', { exact: false }).count() > 0 && await pp.getByRole('progressbar').count() === 2);
+  check('and no note that the program is needed', await pp.getByText('Live meters are available in the Windows and Mac app.').count() === 0);
+  if (SHOTS) await pp.screenshot({ path: `${SHOTS}/program-performance.png` });
+  check('the program view has no console errors', pprob.length === 0, pprob.join(' | '));
+  await prog.close();
+
   check('no console errors or crashes', problems.length === 0, problems.join(' | '));
   await browser.close();
   if (failures.length) { console.error(`\n${failures.length} failed: ${failures.join('; ')}`); process.exit(1); }
