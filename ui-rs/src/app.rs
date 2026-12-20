@@ -337,6 +337,7 @@ pub fn App() -> impl IntoView {
                     Page::Settings => settings(lang, theme, prefs, tab).into_any(),
                 }}
             </main>
+            {crate::syncui::dialog(lang, sync)}
         </div>
     }
 }

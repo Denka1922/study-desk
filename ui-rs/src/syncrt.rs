@@ -32,11 +32,12 @@ pub struct Link {
     pub conn: RwSignal<Option<Conn>>,
     pub status: RwSignal<Status>,
     pub state: RwSignal<State>,
+    pub open: RwSignal<bool>,
 }
 
 impl Link {
     pub fn new(state: RwSignal<State>) -> Self {
-        Link { conn: RwSignal::new(None), status: RwSignal::new(Status { state: "off", text: "Sync is off".into(), last: 0 }), state }
+        Link { conn: RwSignal::new(None), status: RwSignal::new(Status { state: "off", text: "Sync is off".into(), last: 0 }), state, open: RwSignal::new(false) }
     }
 }
 

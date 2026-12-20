@@ -281,22 +281,29 @@ fn connected(s: Link, role: &'static str, msg: RwSignal<String>) -> impl IntoVie
     }
 }
 
-/// The Sync button (with a status dot) and its dialog. Nothing is drawn in a plain browser.
+/// The Sync button (with a status dot) for the side bar. Nothing is drawn in a plain browser.
 pub fn button(lang: RwSignal<String>, s: Link) -> impl IntoView {
-    let role = syncrt::role();
-    let open = RwSignal::new(false);
-    let msg = RwSignal::new(String::new());
-    let close = move || {
-        stop_scan();
-        open.set(false);
-    };
-    role.map(|role| {
+    syncrt::role().map(|_| {
         view! {
-            <button type="button" class="nav-btn sync-btn" aria-haspopup="dialog" on:click=move |_| open.set(true)>
+            <button type="button" class="nav-btn sync-btn" aria-haspopup="dialog" on:click=move |_| s.open.set(true)>
                 <span class=move || format!("dot sy-{}", s.status.get().state)></span>
                 {move || say(lang, "sy.button")}
             </button>
-            <Show when=move || open.get()>
+        }
+    })
+}
+
+/// The dialog. It sits outside the side bar on purpose: the bar's blur makes a fixed child position itself inside the bar.
+pub fn dialog(lang: RwSignal<String>, s: Link) -> impl IntoView {
+    let role = syncrt::role();
+    let msg = RwSignal::new(String::new());
+    let close = move || {
+        stop_scan();
+        s.open.set(false);
+    };
+    role.map(|role| {
+        view! {
+            <Show when=move || s.open.get()>
                 <div class="overlay" on:click=move |_| close()>
                     <div class="modal" role="dialog" aria-modal="true" aria-label="Sync" on:click=|e| e.stop_propagation()>
                         <h2>{move || say(lang, "sy.button")}</h2>
