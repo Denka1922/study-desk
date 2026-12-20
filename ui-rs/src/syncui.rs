@@ -68,7 +68,7 @@ fn say(lang: RwSignal<String>, key: &str) -> String {
 }
 
 /// What the person sees for a failed or accepted pairing code.
-fn accept(s: Link, text: String, msg: RwSignal<String>, busy: RwSignal<bool>, on_done: impl Fn() + 'static) {
+fn accept(s: Link, text: String, msg: RwSignal<String>, busy: RwSignal<bool>) {
     let Some(mut c) = Conn::from_code(&text) else {
         msg.set("That is not a Study Desk pairing code. Open the Sync window on your PC and scan or copy the code shown there.".into());
         return;
@@ -79,15 +79,14 @@ fn accept(s: Link, text: String, msg: RwSignal<String>, busy: RwSignal<bool>, on
     msg.set(String::new());
     let s2 = s;
     spawn_local(async move {
-        match syncrt::start(s2, c).await {
-            Ok(()) => on_done(),
-            Err(m) => msg.set(m),
+        if let Err(m) = syncrt::start(s2, c).await {
+            msg.set(m);
         }
         busy.set(false);
     });
 }
 
-fn phone_pair(s: Link, msg: RwSignal<String>, close: impl Fn() + Clone + Send + std::marker::Sync + 'static) -> impl IntoView {
+fn phone_pair(s: Link, msg: RwSignal<String>) -> impl IntoView {
     let paste = RwSignal::new(String::new());
     let busy = RwSignal::new(false);
     let scanning = RwSignal::new(false);
@@ -95,11 +94,9 @@ fn phone_pair(s: Link, msg: RwSignal<String>, close: impl Fn() + Clone + Send + 
     let canvas: NodeRef<leptos::html::Canvas> = NodeRef::new();
     on_cleanup(stop_scan);
 
-    let c1 = close.clone();
     let start_scan = move |_| {
         msg.set(String::new());
         scanning.set(true);
-        let c = c1.clone();
         spawn_local(async move {
             let Some(md) = web_sys::window().and_then(|w| w.navigator().media_devices().ok()) else {
                 scanning.set(false);
@@ -121,14 +118,12 @@ fn phone_pair(s: Link, msg: RwSignal<String>, close: impl Fn() + Clone + Send + 
             };
             v.set_src_object(Some(&stream));
             let _ = v.play();
-            let done_close = c.clone();
             let timer = set_interval_with_handle(
                 move || {
                     if let Some(text) = read_frame(&v, &cv) {
                         stop_scan();
                         scanning.set(false);
-                        let dc = done_close.clone();
-                        accept(s, text, msg, RwSignal::new(false), dc);
+                        accept(s, text, msg, RwSignal::new(false));
                     }
                 },
                 Duration::from_millis(250),
@@ -145,7 +140,6 @@ fn phone_pair(s: Link, msg: RwSignal<String>, close: impl Fn() + Clone + Send + 
         stop_scan();
         scanning.set(false);
     };
-    let c2 = close;
     view! {
         <p>"On your PC open Study Desk, press Sync and show the QR code. Then scan it here."</p>
         <div class="scan" class:on=move || scanning.get()>
@@ -154,7 +148,7 @@ fn phone_pair(s: Link, msg: RwSignal<String>, close: impl Fn() + Clone + Send + 
         </div>
         <div class="row-btns">
             <Show when=move || !scanning.get() fallback=move || view! { <button type="button" class="btn" on:click=stop>"Stop camera"</button> }>
-                <button type="button" class="btn primary" on:click=start_scan.clone()>"Scan QR code"</button>
+                <button type="button" class="btn primary" on:click=start_scan>"Scan QR code"</button>
             </Show>
         </div>
         <label class="field">
@@ -165,10 +159,7 @@ fn phone_pair(s: Link, msg: RwSignal<String>, close: impl Fn() + Clone + Send + 
             type="button"
             class="btn"
             disabled=move || busy.get() || paste.get().trim().is_empty()
-            on:click=move |_| {
-                let c3 = c2.clone();
-                accept(s, paste.get_untracked(), msg, busy, c3)
-            }
+            on:click=move |_| accept(s, paste.get_untracked(), msg, busy)
         >
             "Connect"
         </button>
@@ -313,7 +304,7 @@ pub fn dialog(lang: RwSignal<String>, s: Link) -> impl IntoView {
                             } else if role == "pc" {
                                 pc_pair(s, msg).into_any()
                             } else {
-                                phone_pair(s, msg, close).into_any()
+                                phone_pair(s, msg).into_any()
                             }
                         }}
                         <Show when=move || !msg.get().is_empty()>
