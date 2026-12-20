@@ -261,6 +261,48 @@ const SEED = {
   check('the program view has no console errors', pprob.length === 0, pprob.join(' | '));
   await prog.close();
 
+  // 11. on the phone: a stand-in for Capacitor's LocalNotifications plugin
+  const ph = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
+  await ph.addInitScript(([key, doc]) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(doc));
+    window.__scheduled = [];
+    window.__cancelled = [];
+    window.Capacitor = { Plugins: { LocalNotifications: {
+      checkPermissions: async () => ({ display: 'granted' }),
+      requestPermissions: async () => ({ display: 'granted' }),
+      getPending: async () => ({ notifications: window.__scheduled.map(n => ({ id: n.id })) }),
+      cancel: async a => { window.__cancelled.push(...a.notifications.map(n => n.id)); window.__scheduled = window.__scheduled.filter(n => !window.__cancelled.includes(n.id)); },
+      schedule: async a => { window.__scheduled.push(...a.notifications); return { notifications: [] }; },
+    } } };
+  }, [KEY, SEED]);
+  const pph = await ph.newPage();
+  const phprob = [];
+  pph.on('pageerror', e => phprob.push('pageerror: ' + e.message));
+  pph.on('console', m => { if (m.type() === 'error') phprob.push('console: ' + m.text()); });
+  await pph.goto(BASE);
+  await pph.locator('.side').waitFor({ timeout: 20000 });
+  await pph.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  await pph.getByRole('button', { name: 'Notifications', exact: true }).click();
+  check('the phone shows the reminder controls, not the note', await pph.getByRole('switch', { name: 'Remind me about upcoming items' }).count() === 1 && await pph.getByText('Reminders work in the Study Desk phone app').count() === 0);
+  check('nothing is scheduled while reminders are off', (await pph.evaluate(() => window.__scheduled.length)) === 0);
+  await pph.getByRole('switch', { name: 'Remind me about upcoming items' }).check();
+  await pph.waitForFunction(() => window.__scheduled.length > 0, null, { timeout: 10000 });
+  const sched = await pph.evaluate(() => window.__scheduled);
+  check('turning reminders on schedules the open items', sched.some(n => n.body.includes('Physics lab report')) && sched.some(n => n.body.includes('Medicine: Calculus midterm')), JSON.stringify(sched.map(n => n.body)));
+  check('each reminder has an id, a title and a time', sched.every(n => Number.isInteger(n.id) && n.title === 'Study Desk' && /^\d{4}-\d\d-\d\dT/.test(n.schedule.at)));
+  check('the setting is saved like the classic page', (await pph.evaluate(() => JSON.parse(localStorage.getItem('sd-prefs-v1')))).nOn === true);
+  await pph.getByLabel('When', { exact: true }).selectOption('0');
+  await pph.waitForFunction(() => window.__cancelled.length > 0, null, { timeout: 10000 });
+  await pph.waitForTimeout(900);
+  check('changing the lead time replaces the old reminders', (await pph.evaluate(() => window.__scheduled)).every(n => /(Today|in \d+ days?|Tomorrow)$/.test(n.body)) && (await pph.evaluate(() => window.__scheduled.length)) > 0);
+  await pph.getByRole('button', { name: 'Send a test reminder', exact: true }).click();
+  await pph.getByText('Test reminder on its way.').waitFor({ timeout: 10000 });
+  await pph.getByRole('switch', { name: 'Remind me about upcoming items' }).uncheck();
+  await pph.waitForFunction(() => window.__scheduled.length === 0, null, { timeout: 10000 });
+  check('turning reminders off clears them', true);
+  check('the phone view has no console errors', phprob.length === 0, phprob.join(' | '));
+  await ph.close();
+
   check('no console errors or crashes', problems.length === 0, problems.join(' | '));
   await browser.close();
   if (failures.length) { console.error(`\n${failures.length} failed: ${failures.join('; ')}`); process.exit(1); }

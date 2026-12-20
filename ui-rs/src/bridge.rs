@@ -20,15 +20,24 @@ fn get(o: &JsValue, k: &str) -> Option<JsValue> {
     (!v.is_undefined() && !v.is_null()).then_some(v)
 }
 
-/// `window.studyDesk.<path>`, where path is dotted, like `ai.local`.
+/// A dotted path from the window, like `studyDesk.ai.local` or `Capacitor.Plugins.LocalNotifications`.
 fn walk(path: &str) -> Option<JsValue> {
     let w: JsValue = web_sys::window()?.into();
-    path.split('.').try_fold(get(&w, "studyDesk")?, |cur, part| get(&cur, part))
+    path.split('.').try_fold(w, |cur, part| get(&cur, part))
 }
 
-/// True when the program offers this part and every named function in it.
+fn offers(full: &str, names: &[&str]) -> bool {
+    walk(full).is_some_and(|o| names.iter().all(|n| get(&o, n).is_some_and(|f| f.is_function())))
+}
+
+/// True when the program offers `window.studyDesk.<path>` and every named function in it.
 pub fn has(path: &str, names: &[&str]) -> bool {
-    walk(path).is_some_and(|o| names.iter().all(|n| get(&o, n).is_some_and(|f| f.is_function())))
+    offers(&format!("studyDesk.{path}"), names)
+}
+
+/// True when the phone app offers this Capacitor plugin and every named function in it.
+pub fn has_plugin(plugin: &str, names: &[&str]) -> bool {
+    offers(&format!("Capacitor.Plugins.{plugin}"), names)
 }
 
 fn to_js(v: &Value) -> JsValue {
@@ -53,7 +62,16 @@ fn missing() -> BridgeError {
 
 /// Calls `window.studyDesk.<path>.<name>(arg)` and waits for its promise.
 pub async fn call(path: &str, name: &str, arg: Option<&Value>) -> Result<Value, BridgeError> {
-    let obj = walk(path).ok_or_else(missing)?;
+    call_at(&format!("studyDesk.{path}"), name, arg).await
+}
+
+/// Calls a function of a phone-app (Capacitor) plugin.
+pub async fn call_plugin(plugin: &str, name: &str, arg: Option<&Value>) -> Result<Value, BridgeError> {
+    call_at(&format!("Capacitor.Plugins.{plugin}"), name, arg).await
+}
+
+async fn call_at(full: &str, name: &str, arg: Option<&Value>) -> Result<Value, BridgeError> {
+    let obj = walk(full).ok_or_else(missing)?;
     let f: Function = get(&obj, name).and_then(|f| f.dyn_into().ok()).ok_or_else(missing)?;
     let started = match arg {
         Some(a) => f.call1(&obj, &to_js(a)),

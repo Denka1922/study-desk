@@ -5,6 +5,7 @@ use crate::devpanels;
 use crate::i18n;
 use crate::model::{self, State, STORE_KEY};
 use crate::screens::{self, Ctx, Page};
+use crate::reminders;
 use crate::prefs::{Look, Prefs, COLORS, GRADS, LANG_KEY, PREF_KEY, SIZES, THEME_KEY};
 use leptos::prelude::*;
 use serde_json::Value;
@@ -286,6 +287,10 @@ pub fn App() -> impl IntoView {
         }
     });
 
+    if reminders::available() {
+        reminders::keep_in_step(state, prefs, lang);
+    }
+
     let tx = move |key: &'static str| i18n::t(&lang.get(), key, &[]);
 
     view! {
@@ -350,6 +355,7 @@ fn settings(lang: RwSignal<String>, theme: RwSignal<Theme>, prefs: RwSignal<Pref
     let panel = move || match tab.get() {
         Tab::Look => look_panel(lang.get_untracked(), theme, prefs).into_any(),
         Tab::General => general_panel(lang, prefs).into_any(),
+        Tab::Notify if reminders::available() => notify_panel(lang, prefs).into_any(),
         Tab::Notify => bridge_panel(lang.get_untracked(), "nt.title", "nt.sub", "nt.phoneOnly").into_any(),
         Tab::Perf if devpanels::available() => devpanels::performance(lang).into_any(),
         Tab::Perf => bridge_panel(lang.get_untracked(), "pf.title", "pf.sub", "pf.desktopOnly").into_any(),
@@ -492,6 +498,69 @@ fn look_panel(l: String, theme: RwSignal<Theme>, prefs: RwSignal<Prefs>) -> impl
             <button type="button" class="btn" on:click=move |_| prefs.update(|p| p.reset_look())>
                 {tt("ap.reset")}
             </button>
+        </section>
+    }
+}
+
+/// Reminders (the phone app): on/off, how many days before, at what time, and a test.
+fn notify_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>) -> impl IntoView {
+    let l = lang.get_untracked();
+    let tt = |k: &str| i18n::t(&l, k, &[]);
+    let msg: RwSignal<Option<&'static str>> = RwSignal::new(None);
+    let toggle = move |on: bool| {
+        if !on {
+            prefs.update(|p| p.n_on = false);
+            msg.set(None);
+            return;
+        }
+        leptos::task::spawn_local(async move {
+            let ok = reminders::ask_permission().await;
+            prefs.update(|p| p.n_on = ok);
+            msg.set((!ok).then_some("nt.denied"));
+        });
+    };
+    let test = move |_| {
+        let l = lang.get_untracked();
+        leptos::task::spawn_local(async move { msg.set(Some(reminders::send_test(&l).await)) });
+    };
+    let leads = reminders::LEADS
+        .iter()
+        .map(|n| {
+            let n = *n;
+            view! { <option value=n.to_string() selected=move || prefs.get().n_lead == n>{i18n::t(&l, &format!("nt.lead{n}"), &[])}</option> }
+        })
+        .collect_view();
+    view! {
+        <section class="card">
+            <h2>{tt("nt.title")}</h2>
+            <p class="muted">{tt("nt.sub")}</p>
+            {row(tt("nt.on"), None, switch(move || prefs.get().n_on, toggle, tt("nt.on")))}
+            {row(
+                tt("nt.lead"),
+                None,
+                view! {
+                    <select aria-label=tt("nt.lead") on:change=move |e| {
+                        if let Ok(n) = event_target_value(&e).parse::<u32>() {
+                            prefs.update(|p| p.n_lead = n);
+                        }
+                    }>{leads}</select>
+                },
+            )}
+            {row(
+                tt("nt.time"),
+                None,
+                view! {
+                    <input type="time" aria-label=tt("nt.time") prop:value=move || prefs.get().n_time on:input=move |e| {
+                        let v = event_target_value(&e);
+                        if crate::prefs::time_ok(&v) {
+                            prefs.update(|p| p.n_time = v);
+                        }
+                    } />
+                },
+            )}
+            <button type="button" class="btn" on:click=test>{tt("nt.test")}</button>
+            <p class="muted" role="status">{move || msg.get().map(|k| i18n::t(&lang.get(), k, &[]))}</p>
+            <p class="muted">{tt("nt.hint")}</p>
         </section>
     }
 }
