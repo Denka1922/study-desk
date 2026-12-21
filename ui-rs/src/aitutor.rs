@@ -1052,7 +1052,7 @@ fn lesson_view(t: Tutor, c: Course, i: usize) -> impl IntoView {
                             ask(t, topic.clone(), level.clone(), language.clone(), lesson_plain.clone());
                         }
                     >
-                        <input maxlength="500" autocomplete="off" placeholder=move || t.tr("ait.askPh") prop:value=move || t.ask.get() prop:disabled=move || t.busy.get() on:input=move |e| t.ask.set(event_target_value(&e)) />
+                        <input maxlength="500" autocomplete="off" aria-label=move || t.tr("ait.askPh") placeholder=move || t.tr("ait.askPh") prop:value=move || t.ask.get() prop:disabled=move || t.busy.get() on:input=move |e| t.ask.set(event_target_value(&e)) />
                         <button class="btn primary" type="submit" disabled=move || t.busy.get()>{move || t.tr("ait.ask")}</button>
                     </form>
                 </div>
