@@ -37,6 +37,7 @@ web-sys = { version = "0.3", features = [
   "Storage", "MediaQueryList", "EventTarget", "Event", "Navigator",
   "MediaDevices", "MediaStream", "MediaStreamConstraints", "MediaStreamTrack", "HtmlMediaElement", "HtmlVideoElement",
   "HtmlCanvasElement", "CanvasRenderingContext2d", "ImageData", "Clipboard",
+  "Request", "RequestInit", "RequestCredentials", "ReferrerPolicy", "RequestCache", "Response", "Headers", "AbortController", "AbortSignal",
 ] }
 
 # The interface is its own build, apart from the desktop program in src-tauri/.

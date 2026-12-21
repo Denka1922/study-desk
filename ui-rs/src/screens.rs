@@ -14,11 +14,12 @@ pub enum Page {
     Todo,
     Grades,
     Links,
+    Tutor,
     Settings,
 }
 
 impl Page {
-    pub const ALL: [Page; 6] = [Page::Overview, Page::Calendar, Page::Todo, Page::Grades, Page::Links, Page::Settings];
+    pub const ALL: [Page; 7] = [Page::Overview, Page::Calendar, Page::Todo, Page::Grades, Page::Links, Page::Tutor, Page::Settings];
     pub fn key(self) -> &'static str {
         match self {
             Page::Overview => "nav.overview",
@@ -26,6 +27,7 @@ impl Page {
             Page::Todo => "nav.todo",
             Page::Grades => "nav.grades",
             Page::Links => "nav.shortcuts",
+            Page::Tutor => "nav.tutor",
             Page::Settings => "nav.settings",
         }
     }

@@ -41,6 +41,8 @@ fn tables() -> &'static HashMap<&'static str, Table> {
 pub struct LangInfo {
     pub code: String,
     pub native: String,
+    #[serde(default)]
+    pub name: String,
     pub dir: String,
 }
 

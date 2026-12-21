@@ -39,7 +39,7 @@ const SEED = {
   // 1. a first visit with nothing saved: opens, empty, and writes nothing by itself
   await page.goto(BASE);
   await page.locator('.side').waitFor({ timeout: 20000 });
-  check('opens and shows the side menu', await page.locator('.nav-btn').count() === 6);
+  check('opens and shows the side menu', await page.locator('.nav-btn').count() === 7);
   check('opening the page writes no planner document', (await saved()) === null);
   check('English by default for an English browser', (await page.evaluate(() => document.documentElement.lang)) === 'en');
 
@@ -417,6 +417,86 @@ const SEED = {
   check('the PC and phone views have no console errors', pcprob.length === 0 && pnprob.length === 0, pcprob.concat(pnprob).join(' | '));
   await pone.close();
   await pcCtx.close();
+
+  // 13. AI Tutor with a stand-in Gemini: key form, course, lesson + quiz, chat, final exam, save to Grades
+  {
+    const aiCtx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } });
+    const ai = await aiCtx.newPage();
+    const aiprob = [];
+    ai.on('pageerror', e => aiprob.push('pageerror: ' + e.message));
+    ai.on('console', m => { if (m.type() === 'error') aiprob.push('console: ' + m.text()); });
+    const q = (n, w) => `Q: Question ${n}?\nA) one\nB) two\nC) three\nD) four\nANSWER: B\nWHY: Because two ${w}.`;
+    const lesson = '## Idea\nA short idea.\nTIP: Draw it.\n\n## More\nSecond part.\nKEY: First point\nKEY: Second point\nEXAMPLE: A worked one\nSTEP: do this\n' + [1, 2, 3, 4].map(n => q(n, 'fits')).join('\n');
+    const exam = [1, 2, 3, 4, 5, 6].map(n => q(n, 'fits') + `\nLESSON: ${(n % 3) + 1}`).join('\n');
+    const seen = [];
+    await aiCtx.route('https://generativelanguage.googleapis.com/**', async route => {
+      const body = JSON.parse(route.request().postData() || '{}');
+      const sys = (body.systemInstruction && body.systemInstruction.parts[0].text) || '';
+      seen.push(route.request().headers()['x-goog-api-key']);
+      let text = 'Two because it is the middle one.';
+      if (/Say OK|single word OK/.test(sys)) text = 'OK';
+      else if (/course outline/.test(sys)) text = 'TITLE: Fractions made easy\nSUMMARY: A small course.\nLESSON: Parts of a whole | Understand parts\nLESSON: Adding | Add fractions\nLESSON: Comparing | Compare sizes';
+      else if (/Write lesson/.test(sys)) text = lesson;
+      else if (/final exam/.test(sys)) text = exam;
+      else if (/revision lesson/.test(sys)) text = '## Again\nA different way.\nKEY: Remember this';
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }] }) });
+    });
+    await ai.goto(BASE);
+    await ai.locator('.side').waitFor();
+    await ai.getByRole('button', { name: 'AI Tutor', exact: true }).click();
+    check('the tutor starts on the key form when no key is saved', await ai.getByRole('heading', { name: 'Connect your AI service' }).count() + await ai.getByLabel('API key').count() > 0);
+    await ai.getByRole('button', { name: 'Save and continue', exact: true }).click();
+    check('saving without a key is refused', await ai.locator('.err').first().innerText() !== '');
+    await ai.getByLabel('API key').fill('test-key-123');
+    await ai.getByRole('button', { name: 'Test key', exact: true }).click();
+    await ai.getByText('Key works', { exact: false }).waitFor({ timeout: 15000 });
+    check('Test key reaches the service with the typed key', seen.includes('test-key-123'));
+    await ai.getByRole('button', { name: 'Save and continue', exact: true }).click();
+    await ai.getByLabel('What do you want to learn?').waitFor();
+    check('the key is kept for the session only by default', (await ai.evaluate(() => [sessionStorage.getItem('sd-ai-key'), localStorage.getItem('sd-ai-key')])).join('|') === 'test-key-123|');
+    await ai.getByLabel('What do you want to learn?').fill('Fractions');
+    await ai.locator('select').nth(1).selectOption('3');
+    await ai.getByRole('button', { name: 'Build my course', exact: true }).click();
+    await ai.getByText('Fractions made easy').first().waitFor({ timeout: 20000 });
+    check('a course is built and shown', await ai.getByText('Parts of a whole').count() > 0);
+    check('only the first lesson is open', await ai.locator('.ai-lesson-row button').nth(1).isDisabled());
+    check('the exam waits for every quiz', await ai.getByRole('button', { name: 'Final exam', exact: true }).isDisabled());
+    const stored = () => ai.evaluate(() => JSON.parse(localStorage.getItem('study-desk-v1:ai') || 'null'));
+    check('the course is saved where the classic page keeps it', ((await stored()) || { courses: [] }).courses.length === 1);
+    for (let i = 0; i < 3; i++) {
+      await ai.locator('.ai-lesson-row button').nth(i).click();
+      await ai.getByRole('button', { name: 'Check answers', exact: true }).waitFor({ timeout: 20000 });
+      if (i === 0) {
+        await ai.getByRole('button', { name: 'Check answers', exact: true }).click();
+        check('an unanswered quiz is refused', (await ai.getByText('Answer every question first.').count()) > 0);
+        await ai.getByLabel('Ask anything about this lesson').fill('Why two?');
+        await ai.getByRole('button', { name: 'Ask', exact: true }).click();
+        await ai.getByText('Two because it is the middle one.').waitFor({ timeout: 15000 });
+        check('the tutor chat answers', true);
+      }
+      for (let j = 0; j < 4; j++) await ai.locator('.ai-q').nth(j).locator('input').nth(1).check();
+      await ai.getByRole('button', { name: 'Check answers', exact: true }).click();
+      await ai.getByText('4/4', { exact: false }).first().waitFor({ timeout: 5000 }).catch(() => {});
+      if (i < 2) await ai.getByRole('button', { name: 'Next lesson', exact: true }).click(); else await ai.getByRole('button', { name: 'Go to the final exam', exact: true }).click();
+    }
+    await ai.locator('.ai-dot').first().waitFor({ timeout: 20000 });
+    check('the exam shows its questions', await ai.locator('.ai-dot').count() === 6);
+    await ai.getByRole('button', { name: 'Finish exam', exact: true }).click();
+    check('finishing with unanswered questions is refused', (await ai.getByText('Unanswered:', { exact: false }).count()) > 0);
+    for (let j = 0; j < 6; j++) { await ai.locator('.ai-dot').nth(j).click(); await ai.locator('.ai-opt input').nth(1).check(); }
+    await ai.getByRole('button', { name: 'Finish exam', exact: true }).click();
+    await ai.getByRole('button', { name: 'Save to Grades', exact: true }).waitFor({ timeout: 10000 });
+    check('the exam result shows a score', await ai.getByText('100', { exact: false }).count() > 0);
+    await ai.getByRole('button', { name: 'Save to Grades', exact: true }).click();
+    check('the result is saved as a graded exam', ((await ai.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), KEY)) || { events: [] }).events.some(e => /AI course/.test(e.title) && e.score === 6));
+    await ai.getByRole('button', { name: '← Course', exact: true }).click();
+    await ai.getByRole('button', { name: 'Delete course', exact: true }).click();
+    await ai.getByRole('button', { name: 'Yes, delete', exact: true }).click();
+    await ai.getByLabel('What do you want to learn?').waitFor();
+    check('deleting a course removes it', ((await stored()) || { courses: [1] }).courses.length === 0);
+    check('the tutor view has no console errors', aiprob.length === 0, aiprob.join(' | '));
+    await aiCtx.close();
+  }
 
   check('no console errors or crashes', problems.length === 0, problems.join(' | '));
   await browser.close();

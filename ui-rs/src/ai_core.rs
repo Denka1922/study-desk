@@ -988,10 +988,12 @@ pub struct AiErr {
     pub kind: String,
     pub status: u16,
     pub message: String,
+    /// true when the desktop program (not a web service) reported it; its own message is shown
+    pub bridge: bool,
 }
 
 pub fn err(kind: &str, status: u16, message: &str) -> AiErr {
-    AiErr { kind: kind.into(), status, message: message.into() }
+    AiErr { kind: kind.into(), status, message: message.into(), bridge: false }
 }
 
 pub fn clean_msg(m: &str, key: &str) -> String {

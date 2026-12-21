@@ -290,6 +290,12 @@ pub fn App() -> impl IntoView {
     if reminders::available() {
         reminders::keep_in_step(state, prefs, lang);
     }
+    let ai = crate::aitutor::Tutor::new(lang, state);
+    Effect::new(move |_| {
+        if page.get() != Page::Tutor && ai.busy.get_untracked() {
+            ai.cancel();
+        }
+    });
     let sync = crate::syncrt::Link::new(state);
     crate::syncrt::boot(sync);
 
@@ -334,6 +340,7 @@ pub fn App() -> impl IntoView {
                     Page::Todo => screens::todo(c).into_any(),
                     Page::Grades => screens::grades(c).into_any(),
                     Page::Links => screens::links(c).into_any(),
+                    Page::Tutor => crate::aitutor::screen(ai).into_any(),
                     Page::Settings => settings(lang, theme, prefs, tab).into_any(),
                 }}
             </main>

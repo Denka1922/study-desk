@@ -3,6 +3,9 @@
 
 pub mod app;
 pub mod ai_core;
+pub mod aisetup;
+pub mod aitutor;
+pub mod voice;
 pub mod bridge;
 pub mod color;
 pub mod device;
