@@ -464,7 +464,7 @@ const SEED = {
     const stored = () => ai.evaluate(() => JSON.parse(localStorage.getItem('study-desk-v1:ai') || 'null'));
     check('the course is saved where the classic page keeps it', ((await stored()) || { courses: [] }).courses.length === 1);
     for (let i = 0; i < 3; i++) {
-      await ai.locator('.ai-lesson-row button').nth(i).click();
+      if (i === 0) await ai.locator('.ai-lesson-row button').nth(0).click();   // later lessons open with "Next lesson"
       await ai.getByRole('button', { name: 'Check answers', exact: true }).waitFor({ timeout: 20000 });
       if (i === 0) {
         await ai.getByRole('button', { name: 'Check answers', exact: true }).click();
