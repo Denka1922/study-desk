@@ -96,6 +96,16 @@ fn initial_lang() -> String {
     i18n::pick(&browser).to_string()
 }
 
+fn tutor_flag() -> bool {
+    load(LANG_KEY).and_then(|s| serde_json::from_str::<Value>(&s).ok()).is_some_and(|v| v["tutor"] == Value::Bool(true))
+}
+
+fn save_tutor_flag(on: bool) {
+    let mut v: Value = load(LANG_KEY).and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| serde_json::json!({}));
+    v["tutor"] = Value::Bool(on);
+    save(LANG_KEY, &v.to_string());
+}
+
 fn save_lang(code: &str) {
     let mut v: Value = load(LANG_KEY).and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| serde_json::json!({ "tutor": false }));
     v["code"] = Value::String(code.to_string());
@@ -297,6 +307,11 @@ pub fn App() -> impl IntoView {
         }
     });
     crate::voice::keep_in_step(ai, move || page.get() == Page::Tutor);
+    // the AI Tutor writes in the interface language when the user asked for that
+    Effect::new(move |_| {
+        lang.track();
+        ai.tlang.set(crate::aitutor::tutor_language());
+    });
     let sync = crate::syncrt::Link::new(state);
     crate::syncrt::boot(sync);
 
@@ -342,16 +357,17 @@ pub fn App() -> impl IntoView {
                     Page::Grades => screens::grades(c).into_any(),
                     Page::Links => screens::links(c).into_any(),
                     Page::Tutor => crate::aitutor::screen(ai).into_any(),
-                    Page::Settings => settings(lang, theme, prefs, tab).into_any(),
+                    Page::Settings => settings(lang, theme, prefs, tab, ai).into_any(),
                 }}
             </main>
             {crate::voice::card(ai)}
             {crate::syncui::dialog(lang, sync)}
+            {crate::update::notice(lang)}
         </div>
     }
 }
 
-fn settings(lang: RwSignal<String>, theme: RwSignal<Theme>, prefs: RwSignal<Prefs>, tab: RwSignal<Tab>) -> impl IntoView {
+fn settings(lang: RwSignal<String>, theme: RwSignal<Theme>, prefs: RwSignal<Prefs>, tab: RwSignal<Tab>, ai: crate::aitutor::Tutor) -> impl IntoView {
     // Read here on purpose: when the language changes this whole screen is built again in the new language.
     let l = lang.get();
     let tt = |k: &str| i18n::t(&l, k, &[]);
@@ -367,7 +383,7 @@ fn settings(lang: RwSignal<String>, theme: RwSignal<Theme>, prefs: RwSignal<Pref
     );
     let panel = move || match tab.get() {
         Tab::Look => look_panel(lang.get_untracked(), theme, prefs).into_any(),
-        Tab::General => general_panel(lang, prefs).into_any(),
+        Tab::General => general_panel(lang, prefs, ai).into_any(),
         Tab::Notify if reminders::available() => notify_panel(lang, prefs).into_any(),
         Tab::Notify => bridge_panel(lang.get_untracked(), "nt.title", "nt.sub", "nt.phoneOnly").into_any(),
         Tab::Perf if devpanels::available() => devpanels::performance(lang).into_any(),
@@ -589,7 +605,7 @@ fn bridge_panel(l: String, title: &str, sub: &str, note: &str) -> impl IntoView 
     }
 }
 
-fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>) -> impl IntoView {
+fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>, ai: crate::aitutor::Tutor) -> impl IntoView {
     let l = lang.get_untracked();
     let tt = |k: &str| i18n::t(&l, k, &[]);
     let lc = l.clone();
@@ -623,6 +639,18 @@ fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>) -> impl IntoVie
                     }
                 }>{options}</select>
             </label>
+            <label class="ai-check">
+                <input
+                    type="checkbox"
+                    prop:checked=tutor_flag()
+                    on:change=move |e| {
+                        save_tutor_flag(event_target_checked(&e));
+                        ai.tlang.set(crate::aitutor::tutor_language());
+                    }
+                />
+                <span>{tt("lg.tutor")}</span>
+            </label>
+            <p class="muted">{tt("lg.tutorHint")}</p>
             {machine}
         </section>
         {if devpanels::available() {

@@ -144,7 +144,7 @@ fn load_settings() -> Settings {
     core::clean_settings(store_read().get("settings"), fallback)
 }
 
-fn tutor_language() -> String {
+pub fn tutor_language() -> String {
     let saved: Option<Value> = store().and_then(|s| s.get_item("study-desk-lang-v1").ok().flatten()).and_then(|r| serde_json::from_str(&r).ok());
     let tutor = saved.as_ref().and_then(|v| v.get("tutor")) == Some(&json!(true));
     let code = saved.as_ref().and_then(|v| v.get("code")).and_then(Value::as_str).unwrap_or("en").to_string();

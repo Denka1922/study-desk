@@ -539,6 +539,23 @@ setTimeout(() => { console.log('FAIL watchdog: the test stopped making progress'
     await aiCtx.close();
   }
 
+  // 14. the "new version" notice (only inside the program) and the AI lesson language setting
+  {
+    const upCtx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
+    await upCtx.addInitScript(() => { window.studyDesk = { updates: { version: 1, check: () => Promise.resolve({ available: true, current: '1.3.0', latest: '9.9.9', url: 'https://example.invalid/r' }) } }; });
+    const up = await upCtx.newPage();
+    await up.goto(BASE);
+    await up.getByRole('dialog').getByText('9.9.9', { exact: false }).first().waitFor({ timeout: 10000 });
+    check('a newer version is announced', true);
+    await up.getByRole('button', { name: 'Stay on 1.3.0', exact: true }).click();
+    check('"Stay" closes the notice and remembers that version', (await up.getByRole('dialog').count()) === 0 && (await up.evaluate(() => localStorage.getItem('sd-update-skip'))) === '9.9.9');
+    await up.getByRole('button', { name: 'Settings', exact: true }).click();
+    await up.getByRole('button', { name: 'General', exact: true }).or(up.getByRole('tab', { name: 'General', exact: true })).first().click();
+    await up.getByLabel('Write AI lessons in this language').check();
+    check('the lesson language choice is saved', (await up.evaluate(() => JSON.parse(localStorage.getItem('study-desk-lang-v1') || '{}').tutor)) === true);
+    await upCtx.close();
+  }
+
   check('no console errors or crashes', problems.length === 0, problems.join(' | '));
   await browser.close();
   if (failures.length) { console.error(`\n${failures.length} failed: ${failures.join('; ')}`); process.exit(1); }
