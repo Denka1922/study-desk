@@ -77,6 +77,7 @@ pub struct Tutor {
     pub meter: RwSignal<Meter>,
     pub tab: RwSignal<Option<&'static str>>,
     pub setup: crate::aisetup::SetupState,
+    pub voice: crate::voice::VoiceState,
 }
 
 // ---------- storage ----------
@@ -184,6 +185,7 @@ impl Tutor {
             meter: RwSignal::new(Meter::default()),
             tab: RwSignal::new(None),
             setup: crate::aisetup::SetupState::new(),
+            voice: crate::voice::VoiceState::new(),
         }
     }
 
@@ -515,7 +517,7 @@ fn lesson_open(c: &Course, i: usize) -> bool {
     i == 0 || c.lessons.get(i - 1).and_then(Option::as_ref).is_some_and(|l| l.quiz_best.is_some())
 }
 
-fn lesson_text(l: &LessonData) -> String {
+pub fn lesson_text(l: &LessonData) -> String {
     format!("{}\nKey points: {}\nExample: {}", l.sections.iter().map(|s| format!("{}\n{}", s.heading, s.body)).collect::<Vec<_>>().join("\n\n"), l.key_points.join("; "), l.example)
 }
 

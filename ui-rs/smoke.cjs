@@ -25,8 +25,11 @@ const SEED = {
   groups: [{ id: 'g1', name: 'Medicine', color: '#D6336C' }],
 };
 
+// a frozen page must fail the run, not leave it hanging
+setTimeout(() => { console.log('FAIL watchdog: the test stopped making progress'); process.exit(1); }, 6 * 60 * 1000).unref();
+
 (async () => {
-  const browser = await chromium.launch({ channel: 'chrome' });
+  const browser = await chromium.launch(process.env.PW_CHANNEL === 'none' ? {} : { channel: 'chrome' });
   const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   const problems = [];
@@ -429,6 +432,25 @@ const SEED = {
     const lesson = '## Idea\nA short idea.\nTIP: Draw it.\n\n## More\nSecond part.\nKEY: First point\nKEY: Second point\nEXAMPLE: A worked one\nSTEP: do this\n' + [1, 2, 3, 4].map(n => q(n, 'fits')).join('\n');
     const exam = [1, 2, 3, 4, 5, 6].map(n => q(n, 'fits') + `\nLESSON: ${(n % 3) + 1}`).join('\n');
     const seen = [];
+    // a stand-in for the desktop program's voice part: one installed voice pack, one to download, sound is a short silence
+    await aiCtx.addInitScript(() => {
+      const wav = () => {
+        const n = 800, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+        const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+        str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+        v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+        return b;
+      };
+      const pack = (id, title, installed) => ({ id, title, installed, languages: ['en'], sizeBytes: 5e6, blurb: 'A test voice.', voices: [{ id: 'v1', name: 'Ann' }] });
+      window.__spoke = []; window.__installed = [];
+      window.studyDesk = { voice: {
+        speak: a => { window.__spoke.push(a); return Promise.resolve({ wav: new Uint8Array(wav()), cached: false }); },
+        cancelSpeak: () => Promise.resolve(),
+        status: () => Promise.resolve({ available: true, engine: { installed: true, sizeBytes: 0 }, packs: [pack('p1', 'Test voice', true), pack('p2', 'Other voice', window.__installed.includes('p2'))], studio: { found: false, voices: [] } }),
+        install: a => { window.__installed.push(a.packId); return Promise.resolve(); },
+        remove: () => Promise.resolve(), cancel: () => Promise.resolve(), onProgress: () => () => {},
+      } };
+    });
     await aiCtx.route('https://generativelanguage.googleapis.com/**', async route => {
       const body = JSON.parse(route.request().postData() || '{}');
       const sys = (body.systemInstruction && body.systemInstruction.parts[0].text) || '';
@@ -438,6 +460,7 @@ const SEED = {
       else if (/course outline/.test(sys)) text = 'TITLE: Fractions made easy\nSUMMARY: A small course.\nLESSON: Parts of a whole | Understand parts\nLESSON: Adding | Add fractions\nLESSON: Comparing | Compare sizes';
       else if (/Write lesson/.test(sys)) text = lesson;
       else if (/final exam/.test(sys)) text = exam;
+      else if (/speaking out loud/.test(sys)) text = /JustSaid|numerator/i.test(route.request().postData()) ? 'Good answer. One more question for you?' : 'Hello there. A fraction is a part of a whole. What did you understand?';
       else if (/revision lesson/.test(sys)) text = '## Again\nA different way.\nKEY: Remember this';
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, finishReason: 'STOP' }] }) });
     });
@@ -473,17 +496,35 @@ const SEED = {
         await ai.getByRole('button', { name: 'Ask', exact: true }).click();
         await ai.getByText('Two because it is the middle one.').waitFor({ timeout: 15000 });
         check('the tutor chat answers', true);
+        await ai.getByRole('button', { name: 'Voice tutor', exact: true }).click();
+        const card = ai.getByRole('dialog', { name: 'Voice tutor' });
+        await card.getByRole('button', { name: 'Start', exact: true }).click();
+        await card.locator('textarea').waitFor({ timeout: 20000 });
+        const spoke = await ai.evaluate(() => window.__spoke);
+        check('the voice reads the explanation with the installed pack', spoke.length > 0 && spoke[0].source === 'pack' && spoke[0].packId === 'p1', JSON.stringify(spoke[0]));
+        await card.locator('textarea').fill('the numerator is on top');
+        await card.locator('textarea').press('Enter');
+        await card.getByText('One more question', { exact: false }).waitFor({ timeout: 20000 });
+        check('a typed answer gets a spoken reply', true);
+        await card.getByText('Voices and listening').click();
+        await card.getByRole('button', { name: 'Download Other voice' }).click();
+        await card.getByRole('button', { name: 'Remove Other voice' }).waitFor({ timeout: 10000 });
+        check('a voice pack can be downloaded from the card', (await ai.evaluate(() => window.__installed)).includes('p2'));
+        await card.getByRole('button', { name: 'Close the voice tutor' }).click();
+        check('the voice card closes', await card.count() === 0);
       }
-      for (let j = 0; j < 4; j++) await ai.locator('.ai-q').nth(j).locator('input').nth(1).check();
+      // the right option is "two"; the program moves it to another letter on purpose
+      for (let j = 0; j < 4; j++) await ai.locator('.ai-q').nth(j).locator('.ai-opt', { hasText: 'two' }).locator('input').check();
       await ai.getByRole('button', { name: 'Check answers', exact: true }).click();
-      await ai.getByText('4/4', { exact: false }).first().waitFor({ timeout: 5000 }).catch(() => {});
+      await ai.getByText('4/4', { exact: false }).first().waitFor({ timeout: 5000 });
       if (i < 2) await ai.getByRole('button', { name: 'Next lesson', exact: true }).click(); else await ai.getByRole('button', { name: 'Go to the final exam', exact: true }).click();
     }
     await ai.locator('.ai-dot').first().waitFor({ timeout: 20000 });
     check('the exam shows its questions', await ai.locator('.ai-dot').count() === 6);
+    await ai.locator('.ai-dot').nth(5).click();   // "Finish exam" is on the last question only
     await ai.getByRole('button', { name: 'Finish exam', exact: true }).click();
     check('finishing with unanswered questions is refused', (await ai.getByText('Unanswered:', { exact: false }).count()) > 0);
-    for (let j = 0; j < 6; j++) { await ai.locator('.ai-dot').nth(j).click(); await ai.locator('.ai-opt input').nth(1).check(); }
+    for (let j = 0; j < 6; j++) { await ai.locator('.ai-dot').nth(j).click(); await ai.locator('.ai-opt', { hasText: 'two' }).locator('input').check(); }
     await ai.getByRole('button', { name: 'Finish exam', exact: true }).click();
     await ai.getByRole('button', { name: 'Save to Grades', exact: true }).waitFor({ timeout: 10000 });
     check('the exam result shows a score', await ai.getByText('100', { exact: false }).count() > 0);

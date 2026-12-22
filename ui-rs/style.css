@@ -317,3 +317,33 @@ fieldset.field{border:0; padding:0; margin:8px 0}
 .ai-card-off:hover{border-color:var(--line)}@media (max-width:560px){.ai-row{grid-template-columns:1fr}.ai-lesson-row{grid-template-columns:32px minmax(0,1fr);}.ai-lesson-row .ai-state,.ai-lesson-row .btn{grid-column:2;justify-self:start}}
 @media (max-width:560px){.ai-lesson-row{grid-template-columns:32px minmax(0,1fr)}}
 @media (max-width:520px){.ai-source{align-items:flex-start}}
+
+/* voice tutor (same rules as the classic page) */
+.vc-card{position:fixed;right:20px;bottom:20px;z-index:45;width:min(400px,calc((100vw - 32px)/var(--zm,1)));max-height:calc((100vh - 40px)/var(--zm,1));overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:grid;gap:12px;box-shadow:0 18px 50px -20px rgba(37,37,37,.45)}
+.vc-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vc-head strong{font-size:15px}
+.vc-cap{margin:0;font-size:16px;line-height:1.5;min-height:3em}
+.vc-cap.dim{color:var(--muted);font-size:14px}
+.vc-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.vc-set{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px}
+.vc-ans{display:grid;gap:8px}
+.vc-ans textarea{min-height:78px;resize:vertical}
+.vc-more summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.vc-pack{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.vc-pack>.sub,.vc-pack>.ai-bar{grid-column:1/-1}
+.vc-note{font-size:12px;color:var(--muted);margin:6px 0 0}
+.vc-open{margin-inline-start:auto}
+.vm{display:grid;gap:6px}
+.vm-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.vm-meter{flex:1;min-width:90px;height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.vm-meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .06s linear}
+.vm .vc-note{margin:0}
+.vm-mode{border:0;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
+.vm-mode label span{min-width:0;overflow-wrap:anywhere}
+.vm-mode legend{font-size:13px;color:var(--muted);padding:0;margin-bottom:2px}
+.vm-mode label{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.4;cursor:pointer}
+.vm-mode input{width:auto;margin-top:3px;flex:none;padding:0}
+@media (prefers-reduced-motion:reduce){.vm-meter i{transition:none}}
+@media (max-width:859px){.vc-card{left:12px;right:12px;width:auto;bottom:calc(94px + env(safe-area-inset-bottom,0px));max-height:calc(100vh - 130px)}}
+@media (prefers-reduced-motion:no-preference){.vc-card{animation:sd-pop .14s ease-out}}
+@keyframes sd-pop{from{transform:translateY(6px);opacity:0}}

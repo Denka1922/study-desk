@@ -6,6 +6,7 @@ pub mod ai_core;
 pub mod aisetup;
 pub mod aitutor;
 pub mod voice;
+pub mod voice_core;
 pub mod bridge;
 pub mod color;
 pub mod device;

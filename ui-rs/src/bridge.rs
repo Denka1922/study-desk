@@ -81,6 +81,14 @@ async fn call_at(full: &str, name: &str, arg: Option<&Value>) -> Result<Value, B
     JsFuture::from(promise).await.map(|v| from_js(&v)).map_err(|e| failure(&e))
 }
 
+/// Like `call`, but hands JavaScript values through untouched: sound files and microphone samples are binary.
+pub async fn call_js(path: &str, name: &str, arg: &JsValue) -> Result<JsValue, BridgeError> {
+    let obj = walk(&format!("studyDesk.{path}")).ok_or_else(missing)?;
+    let f: Function = get(&obj, name).and_then(|f| f.dyn_into().ok()).ok_or_else(missing)?;
+    let promise = js_sys::Promise::resolve(&f.call1(&obj, arg).map_err(|e| failure(&e))?);
+    JsFuture::from(promise).await.map_err(|e| failure(&e))
+}
+
 // ---------- the download limit (kept in the page, like the classic page does) ----------
 
 const LIMIT_KEY: &str = "study-desk-storage-v1";

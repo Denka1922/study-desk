@@ -38,6 +38,9 @@ web-sys = { version = "0.3", features = [
   "MediaDevices", "MediaStream", "MediaStreamConstraints", "MediaStreamTrack", "HtmlMediaElement", "HtmlVideoElement",
   "HtmlCanvasElement", "CanvasRenderingContext2d", "ImageData", "Clipboard",
   "Request", "RequestInit", "RequestCredentials", "ReferrerPolicy", "RequestCache", "Response", "Headers", "AbortController", "AbortSignal",
+  "AudioContext", "AudioContextOptions", "BaseAudioContext", "AudioBuffer", "AudioBufferSourceNode", "AudioScheduledSourceNode", "AudioDestinationNode", "AudioNode", "AnalyserNode", "MediaStreamAudioSourceNode",
+  "MediaRecorder", "MediaRecorderOptions", "BlobEvent", "Blob", "BlobPropertyBag", "RecordingState", "KeyboardEvent",
+  "SpeechSynthesis", "SpeechSynthesisUtterance", "SpeechSynthesisVoice", "SpeechSynthesisErrorEvent", "SpeechSynthesisErrorCode",
 ] }
 
 # The interface is its own build, apart from the desktop program in src-tauri/.

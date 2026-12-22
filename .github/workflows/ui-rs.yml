@@ -39,6 +39,7 @@ jobs:
           test -f dist/index.html
           ls dist/*.wasm dist/*.js dist/*.css
       - name: Open the built page in Chrome and use every screen
+        timeout-minutes: 10
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright-core@1.49.1
           (cd dist && python3 -m http.server 8123 --bind 127.0.0.1 > "$RUNNER_TEMP/http.log" 2>&1 &)

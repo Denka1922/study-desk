@@ -296,6 +296,7 @@ pub fn App() -> impl IntoView {
             ai.cancel();
         }
     });
+    crate::voice::keep_in_step(ai, move || page.get() == Page::Tutor);
     let sync = crate::syncrt::Link::new(state);
     crate::syncrt::boot(sync);
 
@@ -344,6 +345,7 @@ pub fn App() -> impl IntoView {
                     Page::Settings => settings(lang, theme, prefs, tab).into_any(),
                 }}
             </main>
+            {crate::voice::card(ai)}
             {crate::syncui::dialog(lang, sync)}
         </div>
     }
