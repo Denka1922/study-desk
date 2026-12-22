@@ -312,7 +312,7 @@ pub fn App() -> impl IntoView {
         lang.track();
         ai.tlang.set(crate::aitutor::tutor_language());
     });
-    let sync = crate::syncrt::Link::new(state);
+    let sync = crate::syncrt::Link::new(state, ai);
     crate::syncrt::boot(sync);
 
     let tx = move |key: &'static str| i18n::t(&lang.get(), key, &[]);

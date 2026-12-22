@@ -3,6 +3,8 @@
 //! Phone: the page reaches the PC over Wi-Fi, or the relay, through Capacitor's native HTTP plugin.
 //! The merge rules and bytes are in `syncdoc.rs`; the sealed messages are `sync_crypto.rs` (shared with the program).
 
+use crate::ai_core::Course;
+use crate::aitutor::Tutor;
 use crate::bridge;
 use crate::model::{State, STORE_KEY};
 use crate::sync_crypto::{self, b64url, derive_keys, from_b64url, open, seal, Envelope, Keys};
@@ -32,12 +34,13 @@ pub struct Link {
     pub conn: RwSignal<Option<Conn>>,
     pub status: RwSignal<Status>,
     pub state: RwSignal<State>,
+    pub ai: Tutor,
     pub open: RwSignal<bool>,
 }
 
 impl Link {
-    pub fn new(state: RwSignal<State>) -> Self {
-        Link { conn: RwSignal::new(None), status: RwSignal::new(Status { state: "off", text: "Sync is off".into(), last: 0 }), state, open: RwSignal::new(false) }
+    pub fn new(state: RwSignal<State>, ai: Tutor) -> Self {
+        Link { conn: RwSignal::new(None), status: RwSignal::new(Status { state: "off", text: "Sync is off".into(), last: 0 }), state, ai, open: RwSignal::new(false) }
     }
 }
 
@@ -134,7 +137,7 @@ pub fn saved_conn() -> Option<Conn> {
 /// Notices what changed since the last look and returns this device's document.
 fn my_doc(s: Link) -> Doc {
     let mut meta = Meta::parse(ls_get(&meta_key()).as_deref());
-    let cur = items_of(&s.state.get_untracked());
+    let cur = items_of(&s.state.get_untracked(), &s.ai.courses.get_untracked());
     if meta.scan(&cur, None, now()) {
         ls_set(&meta_key(), &serde_json::to_string(&meta).unwrap_or_default());
     }
@@ -156,8 +159,14 @@ fn receive(s: Link, raw: &Value) -> Result<After, ()> {
         local
     } else {
         let mut meta = Meta::parse(ls_get(&meta_key()).as_deref());
-        let next = apply_merged(s, &merged, &mut meta, n);
-        let doc = meta.doc(&items_of(&next));
+        let (next, courses) = apply_merged(s, &merged, &mut meta, n);
+        let before = s.ai.courses.get_untracked();
+        if courses != before && !s.ai.save_courses(courses.clone()) {
+            // storage refused: keep what is stored, or the next look would read the missing courses as deletions
+            s.ai.courses.set(before);
+            return Err(());
+        }
+        let doc = meta.doc(&items_of(&next, &courses));
         ls_set(&meta_key(), &serde_json::to_string(&meta).unwrap_or_default());
         s.state.set(next);
         doc
@@ -165,10 +174,10 @@ fn receive(s: Link, raw: &Value) -> Result<After, ()> {
     Ok(After { rev: doc.rev(), doc })
 }
 
-fn apply_merged(s: Link, merged: &Doc, meta: &mut Meta, n: u64) -> State {
-    let next = syncdoc::apply(merged, &s.state.get_untracked(), meta);
-    meta.scan(&items_of(&next), Some(merged), n);
-    next
+fn apply_merged(s: Link, merged: &Doc, meta: &mut Meta, n: u64) -> (State, Vec<Course>) {
+    let (next, courses) = syncdoc::apply(merged, &s.state.get_untracked(), &s.ai.courses.get_untracked());
+    meta.scan(&items_of(&next, &courses), Some(merged), n);
+    (next, courses)
 }
 
 // ---------- the PC side ----------
@@ -532,6 +541,7 @@ pub fn boot(s: Link) {
     }
     Effect::new(move |first: Option<()>| {
         s.state.track();
+        s.ai.courses.track();
         if first.is_none() || s.conn.get_untracked().is_none() {
             return;
         }

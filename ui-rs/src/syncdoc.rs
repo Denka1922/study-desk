@@ -2,6 +2,7 @@
 //! connection. Port of the classic page's sync logic (see SYNC.md); the bytes written (canonical text, hashes, revisions)
 //! match it exactly so a classic page and this page can sync with each other. Plain logic, tested natively.
 
+use crate::ai_core::{self, Course};
 use crate::model::{self, State};
 use crate::sync_crypto::{from_b64url, b64url};
 use serde::{Deserialize, Serialize};
@@ -151,7 +152,7 @@ pub fn merge(a: &Doc, b: &Doc, now: u64) -> Doc {
 // ---------- what this device holds, and when each item last changed ----------
 
 /// What the planner holds, by id: its kind and the item as the app saves it. Examples are never synced.
-pub fn items_of(s: &State) -> BTreeMap<String, (String, Value)> {
+pub fn items_of(s: &State, courses: &[Course]) -> BTreeMap<String, (String, Value)> {
     let mut m = BTreeMap::new();
     let mut put = |kind: &str, id: &str, v: Value| {
         m.insert(id.to_string(), (kind.to_string(), v));
@@ -168,18 +169,19 @@ pub fn items_of(s: &State) -> BTreeMap<String, (String, Value)> {
     for g in &s.groups {
         put("group", &g.id, json!(g));
     }
+    for c in courses {
+        put("course", &c.id, json!(c));
+    }
     m
 }
 
-/// Stamps kept next to the planner (`study-desk-v1:sync`): `u` change times, `h` change hashes, `gone` deletions,
-/// `x` items of kinds this page does not edit (AI Tutor courses), kept so they travel on unchanged.
+/// Stamps kept next to the planner (`study-desk-v1:sync`): `u` change times, `h` change hashes, `gone` deletions.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Meta {
     pub u: BTreeMap<String, u64>,
     pub h: BTreeMap<String, String>,
     pub gone: BTreeMap<String, u64>,
-    pub x: BTreeMap<String, Entry>,
 }
 
 impl Meta {
@@ -225,14 +227,9 @@ impl Meta {
         dirty || self.gone.len() != before
     }
 
-    /// This device's document: what it holds (stamped) plus the carried-along items.
+    /// This device's document: what it holds, stamped.
     pub fn doc(&self, cur: &BTreeMap<String, (String, Value)>) -> Doc {
         let mut doc = Doc::default();
-        for (id, e) in &self.x {
-            if !cur.contains_key(id) {
-                doc.items.insert(id.clone(), e.clone());
-            }
-        }
         for (id, (k, d)) in cur {
             doc.items.insert(id.clone(), Entry { k: k.clone(), u: self.u.get(id).copied().unwrap_or(0), d: d.clone() });
         }
@@ -241,21 +238,18 @@ impl Meta {
     }
 }
 
-/// Puts a merged document into the planner. Items already here keep their place; new ones come after, by id.
-/// Items of other kinds go to `meta.x`. When the document holds no real items, this device's examples stay.
-pub fn apply(doc: &Doc, prev: &State, meta: &mut Meta) -> State {
+/// Puts a merged document into the planner and the AI Tutor courses. Items already here keep their place; new
+/// ones come after, by id. When the document holds no real planner items, this device's examples stay.
+pub fn apply(doc: &Doc, prev: &State, courses: &[Course]) -> (State, Vec<Course>) {
     let mut lists: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
-    meta.x.clear();
     for (id, e) in &doc.items {
         let name = match e.k.as_str() {
             "event" => "events",
             "task" => "tasks",
             "link" => "links",
             "group" => "groups",
-            _ => {
-                meta.x.insert(id.clone(), e.clone());
-                continue;
-            }
+            "course" => "courses",
+            _ => continue,
         };
         let mut d = e.d.clone();
         d["id"] = json!(id);
@@ -266,6 +260,7 @@ pub fn apply(doc: &Doc, prev: &State, meta: &mut Meta) -> State {
             "events" => prev.events.iter().position(|x| x.id == id),
             "tasks" => prev.tasks.iter().position(|x| x.id == id),
             "links" => prev.links.iter().position(|x| x.id == id),
+            "courses" => courses.iter().position(|x| x.id == id),
             _ => prev.groups.iter().position(|x| x.id == id),
         }
         .unwrap_or(usize::MAX)
@@ -280,7 +275,8 @@ pub fn apply(doc: &Doc, prev: &State, meta: &mut Meta) -> State {
         next.tasks = prev.tasks.iter().filter(|x| x.sample).cloned().collect();
         next.links = prev.links.iter().filter(|x| x.sample).cloned().collect();
     }
-    next
+    let got = lists.remove("courses").map(Value::Array);
+    (next, ai_core::courses_from(got.as_ref(), &mut || "sync".to_string()))
 }
 
 // ---------- pairing code and saved connection ----------
@@ -461,17 +457,17 @@ mod tests {
     #[test]
     fn scanning_stamps_changes_and_remembers_deletions() {
         let mut meta = Meta::default();
-        let cur = items_of(&planner());
+        let cur = items_of(&planner(), &[]);
         assert!(!cur.contains_key("s1"), "examples are not synced");
         assert!(meta.scan(&cur, None, 1000));
         assert_eq!(meta.u["t1"], 1000);
         assert!(!meta.scan(&cur, None, 2000), "nothing changed");
         let mut s = planner();
         s.tasks.retain(|t| t.id != "t1");
-        assert!(meta.scan(&items_of(&s), None, 3000));
+        assert!(meta.scan(&items_of(&s, &[]), None, 3000));
         assert_eq!(meta.gone["t1"], 3000);
         assert!(!meta.u.contains_key("t1"));
-        let doc = meta.doc(&items_of(&s));
+        let doc = meta.doc(&items_of(&s, &[]));
         assert!(doc.gone.contains_key("t1") && doc.items.contains_key("e1"));
     }
 
@@ -480,26 +476,43 @@ mod tests {
         let mut meta = Meta::default();
         let mut remote = Doc::default();
         remote.items.insert("t9".into(), task("t9", 555, "from phone"));
-        let next = apply(&remote, &planner(), &mut meta);
+        let (next, _) = apply(&remote, &planner(), &[]);
         assert!(next.tasks.iter().any(|t| t.id == "t9") && next.tasks.iter().all(|t| t.id != "t1"));
-        meta.scan(&items_of(&next), Some(&remote), 9999);
+        meta.scan(&items_of(&next, &[]), Some(&remote), 9999);
         assert_eq!(meta.u["t9"], 555);
     }
 
     #[test]
     fn apply_keeps_local_order_and_the_examples_when_the_document_is_empty() {
-        let mut meta = Meta::default();
         let mut doc = Doc::default();
         for id in ["l3", "l2", "l1"] {
             doc.items.insert(id.into(), Entry { k: "link".into(), u: 1, d: json!({"id":id,"name":id,"url":"https://a.com/"}) });
         }
-        let s = apply(&doc, &planner(), &mut meta);
+        let (s, _) = apply(&doc, &planner(), &[]);
         assert_eq!(s.links.iter().map(|l| l.id.as_str()).collect::<Vec<_>>(), ["l1", "l2", "l3"]);
-        let empty = apply(&Doc::default(), &planner(), &mut meta);
+        let (empty, _) = apply(&Doc::default(), &planner(), &[]);
         assert_eq!((empty.tasks.len(), empty.tasks[0].id.as_str()), (1, "s1"));
-        doc.items.insert("c1".into(), Entry { k: "course".into(), u: 2, d: json!({"id":"c1","title":"Math"}) });
-        apply(&doc, &planner(), &mut meta);
-        assert!(meta.x.contains_key("c1"), "courses are carried along");
+    }
+
+    #[test]
+    fn ai_courses_travel_both_ways() {
+        let course = |id: &str, topic: &str| {
+            json!({"id":id,"topic":topic,"level":"beginner","language":"English","createdAt":"2026-12-01",
+                "outline":{"title":topic,"summary":"s","lessons":[{"title":"One","goal":"g"},{"title":"Two","goal":"g"},{"title":"Three","goal":"g"}]},
+                "lessons":[null,null,null],"exam":null})
+        };
+        let mine = ai_core::courses_from(Some(&json!([course("zz", "Algebra")])), &mut || "x".into());
+        assert_eq!(mine.len(), 1);
+        let cur = items_of(&planner(), &mine);
+        assert_eq!(cur["zz"].0, "course");
+        let mut meta = Meta::default();
+        meta.scan(&cur, None, 1000);
+        let mut doc = meta.doc(&cur);
+        doc.items.insert("aa".into(), Entry { k: "course".into(), u: 2, d: course("aa", "Cells") });
+        let (_, got) = apply(&doc, &planner(), &mine);
+        assert_eq!(got.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["zz", "aa"], "mine keeps its place");
+        doc.items.remove("zz");
+        assert_eq!(apply(&doc, &planner(), &mine).1.len(), 1);
     }
 
     #[test]
@@ -527,7 +540,7 @@ mod tests {
         let now = 1_800_000_000_000u64;
         let doc = |st: &State| {
             let mut m = Meta::default();
-            let cur = items_of(st);
+            let cur = items_of(st, &[]);
             m.scan(&cur, None, now);
             m.doc(&cur)
         };
@@ -536,8 +549,7 @@ mod tests {
         let remote = clean(&hd.to_value()).expect("clean");
         let merged = merge(&pd, &remote, now);
         assert_eq!(merged.items.len(), 2);
-        let mut meta = Meta::default();
-        let next = apply(&merged, &pc, &mut meta);
+        let (next, _) = apply(&merged, &pc, &[]);
         assert_eq!(next.tasks.len(), 2, "{:?}", next.tasks.iter().map(|t| &t.title).collect::<Vec<_>>());
     }
 }

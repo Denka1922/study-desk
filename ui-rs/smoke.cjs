@@ -312,6 +312,8 @@ setTimeout(() => { console.log('FAIL watchdog: the test stopped making progress'
   const pcCtx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
   await pcCtx.addInitScript(([key, doc]) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(doc));
+    if (!localStorage.getItem(key + ':ai')) localStorage.setItem(key + ':ai', JSON.stringify({ courses: [{ id: 'c1', topic: 'Synced course', level: 'beginner', language: 'English', createdAt: '2026-12-01',
+      outline: { title: 'Synced course', summary: 's', lessons: [{ title: 'One', goal: 'g' }, { title: 'Two', goal: 'g' }, { title: 'Three', goal: 'g' }] }, lessons: [null, null, null], exam: null }] }));
     window.__published = [];
     window.__started = null;
     window.studyDesk = { sync: {
@@ -380,6 +382,7 @@ setTimeout(() => { console.log('FAIL watchdog: the test stopped making progress'
   check('the phone connects and reports a sync time', true);
   await phone.getByRole('button', { name: 'Close', exact: true }).click();
   check('the phone got the PC task', await phone.getByText('Physics lab report').count() > 0);
+  check('the phone got the PC AI course', await phone.evaluate(k => (JSON.parse(localStorage.getItem(k + ':ai') || '{}').courses || []).some(c => c.id === 'c1'), KEY));
   const savedConn = await phone.evaluate(() => JSON.parse(localStorage.getItem('sd-sync-conn')));
   check('the phone remembers the connection and the PC address', savedConn.role === 'phone' && savedConn.last === '192.168.1.20:47821');
   await pcPage.getByRole('button', { name: 'Close', exact: true }).click();
