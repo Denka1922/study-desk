@@ -348,6 +348,7 @@ pub fn App() -> impl IntoView {
                 >
                     {move || theme.get().icon()}
                 </button>
+                <span class="app-ver">{move || i18n::t(&lang.get(), "ab.version", &[("v", env!("CARGO_PKG_VERSION"))])}</span>
             </nav>
             <main class="pane">
                 {move || match page.get() {
@@ -429,6 +430,8 @@ fn look_panel(l: String, theme: RwSignal<Theme>, prefs: RwSignal<Prefs>) -> impl
         }
     };
     let (on_c1, on_c2) = (tint_color(|p| &mut p.c1), tint_color(|p| &mut p.c2));
+    let (on_color, on_accent) = (tint_color(|p| &mut p.color), tint_color(|p| &mut p.accent));
+    let s_custom = tt("ap.custom");
     view! {
         <section class="card">
             <h2>{tt("ap.title")}</h2>
@@ -459,7 +462,10 @@ fn look_panel(l: String, theme: RwSignal<Theme>, prefs: RwSignal<Prefs>) -> impl
                         row(
                             s_color.clone(),
                             None,
-                            swatches(hexes(&COLORS), move || prefs.get().color, move |v| prefs.update(|p| p.color = v)),
+                            view! {
+                                {swatches(hexes(&COLORS), move || prefs.get().color, move |v| prefs.update(|p| p.color = v))}
+                                <input type="color" aria-label=s_custom.clone() prop:value=move || prefs.get().color.to_lowercase() on:input=on_color />
+                            },
                         )
                     })
             }}
@@ -508,7 +514,14 @@ fn look_panel(l: String, theme: RwSignal<Theme>, prefs: RwSignal<Prefs>) -> impl
                         )
                     })
             }}
-            {row(tt("ap.accent"), None, swatches(accents, move || prefs.get().accent, move |v| prefs.update(|p| p.accent = v)))}
+            {row(
+                tt("ap.accent"),
+                None,
+                view! {
+                    {swatches(accents, move || prefs.get().accent, move |v| prefs.update(|p| p.accent = v))}
+                    <input type="color" aria-label=tt("ap.custom") prop:value=move || Some(prefs.get().accent).filter(|a| !a.is_empty()).unwrap_or_else(|| "#2540D9".into()).to_lowercase() on:input=on_accent />
+                },
+            )}
             {row(
                 tt("ap.size"),
                 None,
@@ -626,6 +639,9 @@ fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>, ai: crate::aitu
                 Some(tt("gn.rangeHint")),
                 slider(1, 30, move || prefs.get().range, move |v| prefs.update(|p| p.range = v)),
             )}
+            <div role="group" aria-label=tt("gn.rangeQuick")>
+                {seg([1, 3, 7, 14, 30].map(|n| (n, n.to_string())).to_vec(), move || prefs.get().range, move |v| prefs.update(|p| p.range = v))}
+            </div>
         </section>
         <section class="card">
             <h2>{tt("lg.title")}</h2>
@@ -652,6 +668,7 @@ fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>, ai: crate::aitu
             </label>
             <p class="muted">{tt("lg.tutorHint")}</p>
             {machine}
+            <p><a href="https://github.com/Denka1922/study-desk/tree/main/app/lang" target="_blank" rel="noopener noreferrer">{tt("lg.help")}</a></p>
         </section>
         {if devpanels::available() {
             view! { {devpanels::storage(lang)} {devpanels::files(lang)} }.into_any()

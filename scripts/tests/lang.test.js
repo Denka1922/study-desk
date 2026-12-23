@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { read, ROOT } = require('./helpers');
-const { buildData, inject, START, END, PLURAL_EXTRA } = require('../build-lang');
+const { checkLanguages, PLURAL_EXTRA } = require('../build-lang');
 const ownKeys = t => Object.keys(t).filter(k => !(PLURAL_EXTRA.test(k) && !(k in en)));
 
 const LANG_DIR = path.join(ROOT, 'app', 'lang');
@@ -62,21 +62,12 @@ test('short labels stay short enough for the menu and the phone tab bar', () => 
   }
 });
 
-test('the page carries exactly the language files, and the phone copy is the same page', () => {
-  const html = read('app/index.html');
-  assert.ok(html.includes(START) && html.includes(END), 'markers are in the page');
-  assert.strictEqual(inject(html), html, 'run: node scripts/build-lang.js');
-  assert.strictEqual(read('mobile/android/app/src/main/assets/public/index.html'), html);
-  const data = buildData();
-  assert.ok(data.startsWith('var LANG_LIST=') && data.includes('var LANG_TABLE='));
-  assert.ok(!/<\/script/i.test(data));
-});
-
-test('the build step refuses a language file that is incomplete', () => {
+test('the language check passes, and refuses a language file that is incomplete', () => {
+  assert.strictEqual(checkLanguages(), 20);
   const real = fs.readFileSync;
   const broken = { ...en }; delete broken['st.title'];
   fs.readFileSync = function (p, ...a) { return String(p).endsWith(path.join('lang', 'tr.json')) ? JSON.stringify(broken) : real.call(this, p, ...a); };
-  try { assert.throws(() => buildData(), /tr\.json.*st\.title/s); } finally { fs.readFileSync = real; }
+  try { assert.throws(() => checkLanguages(), /tr\.json.*st\.title/s); } finally { fs.readFileSync = real; }
 });
 
 test('the translation guide says where the list comes from and how to help', () => {

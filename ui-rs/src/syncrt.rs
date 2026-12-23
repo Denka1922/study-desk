@@ -539,6 +539,15 @@ pub fn boot(s: Link) {
             }
         });
     }
+    if role == "phone" {
+        // the listener lives as long as the app
+        let _ = window_event_listener_untyped("visibilitychange", move |_| {
+            let hidden = web_sys::window().and_then(|w| w.document()).is_some_and(|d| d.hidden());
+            if !hidden && s.conn.get_untracked().is_some() {
+                phone_tick(s);
+            }
+        });
+    }
     Effect::new(move |first: Option<()>| {
         s.state.track();
         s.ai.courses.track();

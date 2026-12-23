@@ -22,7 +22,7 @@ npm install
 npm run sync
 ```
 
-`npm install` fetches the Capacitor parts the Android project needs (do this once, and again if a `node_modules` folder is missing). `npm run sync` copies the current Study Desk page into the Android project. Run `npm run sync` again whenever `app/index.html` changes.
+`npm install` fetches the Capacitor parts the Android project needs (do this once, and again if a `node_modules` folder is missing). `npm run sync` copies the current Study Desk page into the Android project. If you work from the repository, build the page first with `bash scripts/build-ui.sh`; the Android zip already holds it. Run `npm run sync` again whenever the page changes.
 
 ## 3. Open it in Android Studio and run it
 

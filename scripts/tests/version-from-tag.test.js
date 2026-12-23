@@ -16,6 +16,8 @@ test('release tags give their version', () => {
 test('manual runs get a clearly marked version', () => {
   assert.strictEqual(versionFromRef('refs/heads/main', '12'), '0.0.0-manual.12');
   assert.strictEqual(versionFromRef('refs/heads/feature/x', '3'), '0.0.0-manual.3');
+  assert.strictEqual(versionFromRef('refs/heads/main', '7', '1.3.0'), '1.3.0-manual.7');
+  assert.throws(() => versionFromRef('refs/heads/main', '7', '1.3.0; id'));
 });
 
 test('anything else is rejected, including text meant for a shell (Review Focus 4)', () => {

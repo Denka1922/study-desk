@@ -8,7 +8,7 @@ on:
     branches: [tauri-rust]
   pull_request:
     branches: [main]
-    paths: ['src-tauri/**', 'app/**', 'scripts/prepare-tauri.js', '.github/workflows/tauri-check.yml']
+    paths: ['src-tauri/**', 'app/**', 'ui-rs/**', 'scripts/prepare-tauri.js', '.github/workflows/tauri-check.yml']
 
 permissions:
   contents: read
@@ -36,7 +36,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev patchelf
       - name: Put the page where the shell expects it
-        run: node scripts/prepare-tauri.js
+        run: |
+          bash scripts/build-ui.sh
+          node scripts/prepare-tauri.js
       - name: Core tests
         working-directory: src-tauri
         run: cargo test -p studydesk-core

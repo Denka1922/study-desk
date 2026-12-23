@@ -19,3 +19,6 @@ src-tauri/gen/
 ui-rs/target/
 ui-rs/dist/
 ui-rs/shots/
+
+# built by scripts/build-ui.sh
+app/index.html

@@ -292,6 +292,12 @@ pub fn dialog(lang: RwSignal<String>, s: Link) -> impl IntoView {
         stop_scan();
         s.open.set(false);
     };
+    let esc = window_event_listener(leptos::ev::keydown, move |e| {
+        if e.key() == "Escape" && s.open.get_untracked() {
+            close();
+        }
+    });
+    on_cleanup(move || esc.remove());
     role.map(|role| {
         view! {
             <Show when=move || s.open.get()>

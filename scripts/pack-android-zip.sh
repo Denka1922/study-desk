@@ -14,6 +14,9 @@ TMP=$(mktemp -d)
 ROOT="$TMP/StudyDesk"
 mkdir -p "$ROOT"
 git -C "$SRC" archive HEAD mobile PLAY-STORE.md | tar -x -C "$ROOT"
+test -f "$SRC/app/index.html" || { echo "build the page first: bash scripts/build-ui.sh"; exit 1; }
+mkdir -p "$ROOT/mobile/android/app/src/main/assets/public"
+cp "$SRC/app/index.html" "$ROOT/mobile/android/app/src/main/assets/public/index.html"
 (cd "$ROOT/mobile" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null)
 NM="$ROOT/mobile/node_modules/@capacitor"
 mkdir -p "$ROOT/mobile/android/p"

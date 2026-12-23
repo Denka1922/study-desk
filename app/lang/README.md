@@ -31,6 +31,6 @@ Some languages have more than one plural form (for example Russian and Arabic). 
 1. Open the file for your language, for example `tr.json` for Turkish. Each line is `"key": "text"`.
 2. Change only the text on the right. Keep anything in `{curly braces}` exactly as it is: the app fills those in (a size, a name, a number). You can move them to fit your grammar.
 3. `en.json` is the English original. Do not add HTML or line breaks.
-4. Send a pull request on GitHub. Before you do, run `node scripts/build-lang.js` (it puts the languages into the page and tells you if a key is missing), and `node scripts/check.js`.
+4. Send a pull request on GitHub. Before you do, run `node scripts/build-lang.js` (it tells you if a key is missing or broken), and `node scripts/check.js`. The interface in `ui-rs/` has these files built in.
 
 To add a 21st language, add it to `languages.json`, copy `en.json` to `<code>.json`, translate it, and run the same command.

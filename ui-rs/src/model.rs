@@ -573,6 +573,14 @@ impl State {
         }
     }
 
+    /// Drag and drop: the shortcut takes the place of the one it is dropped on.
+    pub fn move_link_to(&mut self, id: &str, target: &str) {
+        let at = |x: &str| self.links.iter().position(|l| l.id == x);
+        let (Some(i), Some(j)) = (at(id), at(target)) else { return };
+        let link = self.links.remove(i);
+        self.links.insert(j, link);
+    }
+
     /// "Remove examples": everything the classic page marked as an example.
     pub fn clear_samples(&mut self) {
         self.events.retain(|e| !e.sample);
@@ -634,6 +642,21 @@ mod tests {
 
     fn state(v: Value) -> State {
         normalize(Some(&v), &mut ids())
+    }
+
+    #[test]
+    fn a_dragged_shortcut_takes_the_place_it_is_dropped_on() {
+        let mut s = State::default();
+        for n in ["a", "b", "c"] {
+            s.add_link(n.into(), n, "https://a.com/").unwrap();
+        }
+        let ids = |s: &State| s.links.iter().map(|l| l.id.clone()).collect::<String>();
+        s.move_link_to("a", "c");
+        assert_eq!(ids(&s), "bca");
+        s.move_link_to("a", "b");
+        assert_eq!(ids(&s), "abc");
+        s.move_link_to("zz", "a");
+        assert_eq!(ids(&s), "abc");
     }
 
     #[test]

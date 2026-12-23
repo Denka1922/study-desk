@@ -112,7 +112,8 @@ Your voice is understood on your device by the same open-source sherpa-onnx engi
 | `SYNC.md` | How sync works and the exact message formats. |
 | `desktop/voice/` | The Voice tutor, PC side: the voice list, downloads, the worker that makes the sound, the listener (speech to text: `ears-*.js`), the cache and the VoiceStudio link. Main process only; the page only plays the sound it gets back. |
 | `desktop/settings/` | The Settings page, PC side: storage sizes and removal, the live meters, the folder list. Main process only; the page gets sizes and percentages, never a path to read. |
-| `app/lang/` | The 20 interface languages (one `.json` per language, `README.md` explains the list and how to fix a translation). `node scripts/build-lang.js` puts them into the page. |
+| `app/lang/` | The 20 interface languages (one `.json` per language, `README.md` explains the list and how to fix a translation). `node scripts/build-lang.js` checks them. |
+| `ui-rs/` | The interface, written in Rust. `bash scripts/build-ui.sh` builds it into `app/index.html`. |
 | `desktop/ai/` | The Local and CLI AI. It runs in the main process only; the page never gets a file path, command or port. |
 | `mobile/` | The Android project (Capacitor). Open `mobile/android` in Android Studio. |
 | `PRIVACY.md` | What leaves your device and why (no accounts, no analytics). A test checks that it names every server the app can contact. |
@@ -174,6 +175,6 @@ GSAP (animation), `qrcode-generator` (draws the QR code, MIT) and `jsQR` (reads 
 
 ## Contributing
 
-`app/index.html` is generated from a set of page source parts and a build script that are **not part of this repository yet**. Until they are added, changes to the page itself are made by the maintainer; everything else (the Electron program, the AI code in `desktop/ai/`, the Android project, the download page, the scripts and the tests) can be changed here directly.
+The interface is in `ui-rs/` (Rust). `app/index.html` is built from it with `bash scripts/build-ui.sh` and is not in the repository. Build it before running the programs or the tests.
 
 Write a failing test first, then the fix, and run `node scripts/check.js --ci` before opening a pull request.

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [tauri-rust]
-    paths: ['src-tauri/**', 'app/**', 'scripts/prepare-tauri.js', '.github/workflows/tauri-android.yml']
+    paths: ['src-tauri/**', 'app/**', 'ui-rs/**', 'scripts/prepare-tauri.js', '.github/workflows/tauri-android.yml']
 
 permissions:
   contents: read
@@ -39,8 +39,10 @@ jobs:
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Tauri command line tool
         run: npm install --global @tauri-apps/cli@2
-      - name: Put the page where the shell expects it
-        run: node scripts/prepare-tauri.js
+      - name: Build the interface and put the page where the shell expects it
+        run: |
+          bash scripts/build-ui.sh
+          node scripts/prepare-tauri.js
       - name: Make the Android project
         working-directory: src-tauri
         run: tauri android init --ci

@@ -41,7 +41,9 @@ class Workflow(unittest.TestCase):
 
     def test_jobs_and_permissions(self):
         self.assertEqual(self.wf["permissions"], {})
-        self.assertEqual(set(self.jobs), {"verify", "windows", "macos", "release", "pages"})
+        self.assertEqual(set(self.jobs), {"ui", "verify", "windows", "macos", "release", "pages"})
+        self.assertEqual(self.jobs["verify"]["needs"], "ui")
+        self.assertEqual(self.jobs["ui"]["permissions"], {"contents": "read"})
         self.assertEqual(self.jobs["windows"]["needs"], "verify")
         self.assertEqual(self.jobs["macos"]["needs"], "verify")
         self.assertEqual(self.jobs["release"]["needs"], ["windows", "macos"])
@@ -81,6 +83,13 @@ class Workflow(unittest.TestCase):
             run = s.get("run", "")
             self.assertNotRegex(run, r"\$\{\{")
         self.assertIn("REF: ${{ github.ref }}", TEXT)
+
+    def test_every_program_is_built_with_the_page_from_the_rust_interface(self):
+        runs = "\n".join(s.get("run", "") for s in self.jobs["ui"]["steps"])
+        self.assertIn("bash scripts/build-ui.sh", runs)
+        for name in ("verify", "windows", "macos"):
+            got = [s["with"] for s in self.jobs[name]["steps"] if s.get("uses", "").startswith("actions/download-artifact")]
+            self.assertEqual(got, [{"name": "page", "path": "app"}], name)
 
     def test_windows_job(self):
         j = self.jobs["windows"]

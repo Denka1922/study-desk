@@ -1,6 +1,6 @@
 # Study Desk privacy policy
 
-Last updated: 2026-11-28
+Last updated: 2026-12-22
 
 Study Desk is a free, open-source student planner for Windows, Mac and Android. This page says what leaves your device and why. The short version: **your planner stays on your device, there are no accounts, and nothing is collected about you.**
 
@@ -16,7 +16,7 @@ Study Desk is a free, open-source student planner for Windows, Mac and Android. 
 
 Each of these happens only when you use that feature, or when the program starts (fonts).
 
-**Fonts.** When the app page opens with an internet connection, it asks Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) for its three typefaces. Google can see your IP address and your browser type, as for any website. Without internet the program works and uses ordinary system fonts.
+**Fonts.** The app uses the fonts already on your device. It does not ask Google Fonts or any other server for fonts.
 
 **AI Tutor, with your own key.** If you choose Anthropic, OpenAI or Google Gemini, the topic you ask for, the lesson text, and the questions and answers you type are sent to that company (`api.anthropic.com`, `api.openai.com`, `generativelanguage.googleapis.com`) using the key you entered. That company's privacy policy then applies. Your calendar, to-dos and grades are not part of what is sent. We never see your key. By default the key is kept only until you close the program; it is stored on your device only if you tick "Remember on this device".
 

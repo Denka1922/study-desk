@@ -289,7 +289,7 @@ fn form_card(
             <div class="form-grid">
                 {move || text_input(c.t("md.title"), title, "text", String::new())}
                 {move || text_input(c.t("md.course"), course, "text", String::new())}
-                {move || text_input(c.t(if kind.get() == "assignment" { "md.dueDate" } else { "md.date" }), date, "date", String::new())}
+                {move || text_input(c.t(match kind.get().as_str() { "assignment" => "md.dueDate", "project" => "md.startDate", _ => "md.date" }), date, "date", String::new())}
                 {move || (kind.get() == "project").then(|| text_input(c.t("md.endDate"), end, "date", String::new()))}
                 {move || (kind.get() != "assignment").then(|| text_input(c.t("md.time"), time, "time", String::new()))}
                 {move || (kind.get() == "exam").then(|| view! {
@@ -607,6 +607,13 @@ pub fn calendar(c: Ctx) -> impl IntoView {
                 .into_iter()
                 .map(|it| {
                     let sub = [it.course.clone(), it.time.clone()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
+                    let ev = s.events.iter().find(|e| e.id == it.id);
+                    let score = ev.filter(|e| e.kind == "exam").and_then(|e| e.score.map(|x| format!("{x}/{}", e.max)));
+                    let span = ev.filter(|_| it.span).map(|e| {
+                        let short = [("day", "numeric"), ("month", "short")];
+                        c.tv("cal.to", &[("a", &c.fmt(&e.date, &short)), ("b", &c.fmt(&e.end_date, &short))])
+                    });
+                    let sub = [Some(sub), score, span].into_iter().flatten().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
                     view! {
                         <li class:done=it.done>
                             <div class="d">{if it.is_task { bubble(c, it.id.clone(), it.title.clone(), it.done).into_any() } else { ().into_any() }}</div>
@@ -842,6 +849,7 @@ pub fn links(c: Ctx) -> impl IntoView {
     let tiles = move || {
         let (s, ed) = (c.state.get(), editing.get());
         let n = s.links.len();
+        let hint = (ed && n > 1).then(|| view! { <p class="muted">{c.t("lk.dragHint")}</p> });
         let items = s
             .links
             .iter()
@@ -850,8 +858,24 @@ pub fn links(c: Ctx) -> impl IntoView {
                     return link_tile(l).into_any();
                 }
                 let (a, b, d) = (l.id.clone(), l.id.clone(), l.id.clone());
+                let (from, to) = (l.id.clone(), l.id.clone());
                 view! {
-                    <div class="lk editing">
+                    <div
+                        class="lk editing"
+                        draggable="true"
+                        on:dragstart=move |e: web_sys::DragEvent| {
+                            if let Some(d) = e.data_transfer() {
+                                let _ = d.set_data("text/plain", &from);
+                            }
+                        }
+                        on:dragover=|e: web_sys::DragEvent| e.prevent_default()
+                        on:drop=move |e: web_sys::DragEvent| {
+                            e.prevent_default();
+                            if let Some(id) = e.data_transfer().and_then(|d| d.get_data("text/plain").ok()) {
+                                c.change(|s| s.move_link_to(&id, &to));
+                            }
+                        }
+                    >
                         {link_inner(l)}
                         <button type="button" class="rm" aria-label=c.tv("lk.removeAria", &[("name", &l.name)]) on:click=move |_| c.change(|s| s.remove_link(&a))>"×"</button>
                         {(n > 1).then(|| view! {
@@ -866,6 +890,7 @@ pub fn links(c: Ctx) -> impl IntoView {
             })
             .collect_view();
         view! {
+            {hint}
             <div class="links">
                 {items}
                 <button type="button" class="lk add" on:click=move |_| adding.update(|a| *a = !*a)>{c.t("lk.add")}</button>
