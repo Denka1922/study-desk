@@ -28,6 +28,15 @@ const SEED = {
 // a frozen page must fail the run, not leave it hanging
 setTimeout(() => { console.log('FAIL watchdog: the test stopped making progress'); process.exit(1); }, 6 * 60 * 1000).unref();
 
+// not page.waitForFunction: it needs eval inside the page, which the page's own security policy forbids
+async function until(page, fn, arg) {
+  for (let i = 0; i < 100; i++) {
+    if (await page.evaluate(fn, arg)) return;
+    await page.waitForTimeout(100);
+  }
+  throw new Error('timed out waiting for ' + fn);
+}
+
 (async () => {
   const browser = await chromium.launch(process.env.PW_CHANNEL === 'none' ? {} : { channel: 'chrome' });
   const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
@@ -289,19 +298,19 @@ setTimeout(() => { console.log('FAIL watchdog: the test stopped making progress'
   check('the phone shows the reminder controls, not the note', await pph.getByRole('switch', { name: 'Remind me about upcoming items' }).count() === 1 && await pph.getByText('Reminders work in the Study Desk phone app').count() === 0);
   check('nothing is scheduled while reminders are off', (await pph.evaluate(() => window.__scheduled.length)) === 0);
   await pph.getByRole('switch', { name: 'Remind me about upcoming items' }).check();
-  await pph.waitForFunction(() => window.__scheduled.length > 0, null, { timeout: 10000 });
+  await until(pph, () => window.__scheduled.length > 0);
   const sched = await pph.evaluate(() => window.__scheduled);
   check('turning reminders on schedules the open items', sched.some(n => n.body.includes('Physics lab report')) && sched.some(n => n.body.includes('Medicine: Calculus midterm')), JSON.stringify(sched.map(n => n.body)));
   check('each reminder has an id, a title and a time', sched.every(n => Number.isInteger(n.id) && n.title === 'Study Desk' && /^\d{4}-\d\d-\d\dT/.test(n.schedule.at)));
   check('the setting is saved like the classic page', (await pph.evaluate(() => JSON.parse(localStorage.getItem('sd-prefs-v1')))).nOn === true);
   await pph.getByLabel('When', { exact: true }).selectOption('0');
-  await pph.waitForFunction(() => window.__cancelled.length > 0, null, { timeout: 10000 });
+  await until(pph, () => window.__cancelled.length > 0);
   await pph.waitForTimeout(900);
   check('changing the lead time replaces the old reminders', (await pph.evaluate(() => window.__scheduled)).every(n => /(Today|in \d+ days?|Tomorrow)$/.test(n.body)) && (await pph.evaluate(() => window.__scheduled.length)) > 0);
   await pph.getByRole('button', { name: 'Send a test reminder', exact: true }).click();
   await pph.getByText('Test reminder on its way.').waitFor({ timeout: 10000 });
   await pph.getByRole('switch', { name: 'Remind me about upcoming items' }).uncheck();
-  await pph.waitForFunction(() => window.__scheduled.length === 0, null, { timeout: 10000 });
+  await until(pph, () => window.__scheduled.length === 0);
   check('turning reminders off clears them', true);
   check('the phone view has no console errors', phprob.length === 0, phprob.join(' | '));
   await ph.close();
@@ -337,7 +346,7 @@ setTimeout(() => { console.log('FAIL watchdog: the test stopped making progress'
   check('the PC shows a pairing code and a QR picture', code.startsWith('SDSYNC1.') && await pcPage.locator('.qr svg').count() === 1);
   const started = await pcPage.evaluate(() => window.__started);
   check('the program is told to start with the mode and a device id', started.mode === 'wifi' && /^[0-9a-f]{16}$/.test(started.deviceId) && started.secretB64.length > 40);
-  await pcPage.waitForFunction(() => window.__published.length > 0);
+  await until(pcPage, () => window.__published.length > 0);
   const pairing = JSON.parse(Buffer.from(code.slice(8), 'base64url').toString());
   check('the code carries the address the program reported', pairing.p === 47821 && pairing.a.join() === '192.168.1.20' && pairing.m === 'wifi');
   const keys = sc.deriveKeys(Buffer.from(pairing.s, 'base64url'));
@@ -394,7 +403,7 @@ setTimeout(() => { console.log('FAIL watchdog: the test stopped making progress'
 
   await pcPage.getByLabel('Title', { exact: true }).fill('Added on the PC');
   await pcPage.getByRole('button', { name: 'Add', exact: true }).click();
-  await pcPage.waitForFunction(n => window.__published.length > n, 1);
+  await until(pcPage, n => window.__published.length > n, 1);
   await phone.getByRole('button', { name: 'Sync', exact: true }).click();
   await phone.getByRole('button', { name: 'Sync now', exact: true }).click();
   await phone.getByRole('button', { name: 'Close', exact: true }).click();
