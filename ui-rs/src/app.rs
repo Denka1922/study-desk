@@ -338,6 +338,13 @@ pub fn App() -> impl IntoView {
                         })
                         .collect_view()}
                 </div>
+                // the first five shortcuts, one click away from every screen
+                <Show when=move || state.with(|s| !s.links.is_empty())>
+                    <div class="quick">
+                        <span class="quick-label">{move || tx("nav.quick")}</span>
+                        {move || state.with(|s| s.links.iter().take(5).map(crate::screens::link_tile).collect_view())}
+                    </div>
+                </Show>
                 {crate::syncui::button(lang, sync)}
                 <button
                     type="button"

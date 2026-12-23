@@ -167,6 +167,7 @@ async function until(page, fn, arg) {
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   doc = await saved();
   check('a shortcut is saved with https and a default name', doc.links.length === 2 && doc.links[1].url === 'https://drive.google.com/' && doc.links[1].name.length > 0, JSON.stringify(doc.links));
+  check('the side menu lists the shortcuts, each with its address', await page.locator('.side .quick .lk').count() === 2 && await page.locator('.side .quick .lk').nth(1).getAttribute('href') === 'https://drive.google.com/');
   await shot('shortcuts');
   await page.getByRole('button', { name: 'Remove shortcuts', exact: true }).click();
   await page.getByRole('button', { name: 'Move Gmail later', exact: true }).click();

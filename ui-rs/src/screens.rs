@@ -472,7 +472,7 @@ fn link_inner(l: &model::Link) -> impl IntoView {
     }
 }
 
-fn link_tile(l: &model::Link) -> impl IntoView {
+pub fn link_tile(l: &model::Link) -> impl IntoView {
     view! { <a class="lk" href=l.url.clone() target="_blank" rel="noopener noreferrer">{link_inner(l)}</a> }
 }
 
