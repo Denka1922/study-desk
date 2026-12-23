@@ -1,0 +1,41 @@
+name: Android zip
+
+# Builds the Android Studio zip exactly as it is sent out, then builds the app from that zip
+# (Gradle wrapper included). The debug APK in "Artifacts" installs on a phone for testing;
+# it is not a Play Store build.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['mobile/**', 'ui-rs/**', 'scripts/pack-android-zip.sh', 'scripts/build-ui.sh', '.github/workflows/android-zip.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the interface
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          bash scripts/build-ui.sh
+      - name: Pack the zip and build the app from it
+        run: |
+          bash scripts/pack-android-zip.sh "$RUNNER_TEMP/android.zip"
+          unzip -q "$RUNNER_TEMP/android.zip" -d "$RUNNER_TEMP/unzipped"
+          cd "$RUNNER_TEMP/unzipped/StudyDesk/mobile/android"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          bash gradlew --no-daemon --warning-mode summary assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Study-Desk-debug.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-debug-apk
+          path: Study-Desk-debug.apk
+          if-no-files-found: error

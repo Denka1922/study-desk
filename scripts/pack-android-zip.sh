@@ -40,7 +40,7 @@ Not: "npm run sync" kullanacaksan once mobile klasorunde "npm install" calistir.
 TXT
 # checks
 cmp "$ROOT/mobile/android/app/src/main/assets/public/index.html" "$SRC/app/index.html"
-grep -q 'gradle-8.14.3' "$ROOT/mobile/android/gradle/wrapper/gradle-wrapper.properties"
+grep -q 'gradle-9.9.4'"$ROOT/mobile/android/gradle/wrapper/gradle-wrapper.properties"
 test -f "$ROOT/mobile/android/p/ln/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationRestoreReceiver.kt"
 test -f "$ROOT/mobile/android/p/ln/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationsAssetProvider.kt"
 MAXP=$(cd "$TMP" && find StudyDesk -type f | awk '{ if (length($0)>m) m=length($0) } END{print m}')
