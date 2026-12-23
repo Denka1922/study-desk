@@ -65,7 +65,7 @@ test('Capacitor 8 toolchain values', () => {
   assert.match(vars, /minSdkVersion = 24/);
   assert.match(vars, /compileSdkVersion = 36/);
   assert.match(vars, /targetSdkVersion = 36/);
-  assert.match(read(`${A}/gradle/wrapper/gradle-wrapper.properties`), /gradle-8\.14\.\d+-/);
+  assert.match(read(`${A}/gradle/wrapper/gradle-wrapper.properties`), /gradle-9\.\d+\.\d+-/);
 });
 
 test('launcher icons are ours, adaptive icon is wired, splash is not the Capacitor default', () => {
