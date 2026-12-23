@@ -26,7 +26,12 @@ test('no key-shaped strings or signing files anywhere in the project', () => {
     const rel = path.relative(ROOT, f);
     if (BAD_NAMES.test(path.basename(f))) bad.push('file: ' + rel);
     if (BIN.test(f)) continue;
-    const txt = fs.readFileSync(f, 'utf8');
+    let txt = fs.readFileSync(f, 'utf8');
+    // The built page carries the program as base64. Random letters there can look like a key, and a real key
+    // in the program would not be readable as base64: so look inside the decoded program instead.
+    if (rel === path.join('app', 'index.html')) {
+      txt = txt.replace(/atob\("([A-Za-z0-9+/=]+)"\)/, (_, b64) => Buffer.from(b64, 'base64').toString('latin1'));
+    }
     for (const [name, re] of PATTERNS) if (re.test(txt)) bad.push(name + ' in ' + rel);
   }
   assert.deepStrictEqual(bad, []);
