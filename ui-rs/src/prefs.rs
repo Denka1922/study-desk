@@ -173,9 +173,10 @@ impl Prefs {
             let soft = format!("color-mix(in srgb,{used} 16%,var(--surface))");
             Accent { lt, dk, used, ink, soft }
         });
-        // Interface size scales the page, but only when the page still has room for the desktop layout.
+        // Interface size scales the page. Only a larger size on a desktop-wide window can run out of room:
+        // the phone layout (style.css, up to 700 px) reflows, and a smaller size only adds room.
         let z = f64::from(self.size) / 100.0;
-        let zoom = (z != 1.0 && width / z >= 860.0).then_some(z);
+        let zoom = (z != 1.0 && (z < 1.0 || width <= 700.0 || width / z >= 860.0)).then_some(z);
         Look {
             glass: self.glass,
             bgx,
@@ -304,10 +305,11 @@ mod tests {
     }
 
     #[test]
-    fn interface_size_only_zooms_when_there_is_room() {
+    fn interface_size_applies_on_the_phone_and_where_the_desktop_has_room() {
         let p = Prefs { size: 125, ..Prefs::default() };
         assert_eq!(p.look(false, 1400.0).zoom, Some(1.25));
         assert_eq!(p.look(false, 900.0).zoom, None); // 900 / 1.25 = 720, below the desktop layout
-        assert_eq!(Prefs { size: 90, ..Prefs::default() }.look(false, 1000.0).zoom, Some(0.9));
+        assert_eq!(p.look(false, 390.0).zoom, Some(1.25)); // a phone
+        assert_eq!(Prefs { size: 90, ..Prefs::default() }.look(false, 800.0).zoom, Some(0.9));
     }
 }

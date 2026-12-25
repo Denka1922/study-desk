@@ -13,6 +13,7 @@ pub mod color;
 pub mod device;
 pub mod devpanels;
 pub mod i18n;
+pub mod lens;
 pub mod model;
 pub mod prefs;
 pub mod reminders;

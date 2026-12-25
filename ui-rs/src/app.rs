@@ -201,6 +201,8 @@ pub fn swatches(
     colors: Vec<String>,
     cur: impl Fn() -> String + Copy + Send + Sync + 'static,
     set: impl Fn(String) + Copy + Send + Sync + 'static,
+    // the last dot, when the user may also mix a colour of their own
+    own: Option<AnyView>,
 ) -> impl IntoView {
     view! {
         <div class="swatches" role="group">
@@ -223,8 +225,36 @@ pub fn swatches(
                     }
                 })
                 .collect_view()}
+            {own}
         </div>
     }
+}
+
+/// The "own colour" dot: the device's colour picker behind a dot that shows the colour it gave.
+fn own_color(
+    label: String,
+    presets: &'static [&'static str],
+    cur: impl Fn() -> String + Copy + Send + Sync + 'static,
+    on_input: impl Fn(leptos::ev::Event) + 'static,
+) -> AnyView {
+    let picked = move || Some(cur()).filter(|c| !c.is_empty() && !presets.iter().any(|p| p.eq_ignore_ascii_case(c)));
+    let tip = label.clone();
+    view! {
+        <label
+            class="sw own"
+            class:on=move || picked().is_some()
+            style=move || picked().map(|c| format!("--sw:{c}")).unwrap_or_default()
+            title=tip
+        >
+            <input
+                type="color"
+                aria-label=label
+                prop:value=move || Some(cur()).filter(|c| !c.is_empty()).unwrap_or_else(|| presets[0].into()).to_lowercase()
+                on:input=on_input
+            />
+        </label>
+    }
+    .into_any()
 }
 
 fn slider(
@@ -317,9 +347,13 @@ pub fn App() -> impl IntoView {
 
     let tx = move |key: &'static str| i18n::t(&lang.get(), key, &[]);
 
+    let menu = NodeRef::<leptos::html::Nav>::new();
+    let lens = crate::lens::watch(menu);
+
     view! {
+        <div class="lens" aria-hidden="true" inner_html=move || lens.get()></div>
         <div class="shell">
-            <nav class="side" aria-label="Study Desk">
+            <nav class="side" aria-label="Study Desk" node_ref=menu>
                 <div class="brand">"Study Desk"</div>
                 <div class="nav-list">
                     {Page::ALL
@@ -470,8 +504,8 @@ fn look_panel(l: String, theme: RwSignal<Theme>, prefs: RwSignal<Prefs>) -> impl
                             s_color.clone(),
                             None,
                             view! {
-                                {swatches(hexes(&COLORS), move || prefs.get().color, move |v| prefs.update(|p| p.color = v))}
-                                <input type="color" aria-label=s_custom.clone() prop:value=move || prefs.get().color.to_lowercase() on:input=on_color />
+                                {swatches(hexes(&COLORS), move || prefs.get().color, move |v| prefs.update(|p| p.color = v),
+                                    Some(own_color(s_custom.clone(), &COLORS, move || prefs.get().color, on_color)))}
                             },
                         )
                     })
@@ -525,8 +559,8 @@ fn look_panel(l: String, theme: RwSignal<Theme>, prefs: RwSignal<Prefs>) -> impl
                 tt("ap.accent"),
                 None,
                 view! {
-                    {swatches(accents, move || prefs.get().accent, move |v| prefs.update(|p| p.accent = v))}
-                    <input type="color" aria-label=tt("ap.custom") prop:value=move || Some(prefs.get().accent).filter(|a| !a.is_empty()).unwrap_or_else(|| "#2540D9".into()).to_lowercase() on:input=on_accent />
+                    {swatches(accents, move || prefs.get().accent, move |v| prefs.update(|p| p.accent = v),
+                        Some(own_color(tt("ap.custom"), &COLORS, move || prefs.get().accent, on_accent)))}
                 },
             )}
             {row(

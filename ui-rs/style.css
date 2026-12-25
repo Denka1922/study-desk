@@ -6,17 +6,20 @@
   --f-body:"Figtree","Segoe UI",system-ui,sans-serif;
   --exam:#D6336C; --assign:#2540D9; --project:#0B8F63; --other:#7C8499; --danger:#C92A2A;
   --side:244px; --r:12px;
+  --rim:rgba(255,255,255,.95); --rim-2:rgba(255,255,255,.65); --rim-glow:rgba(255,255,255,.45);
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#252525; --surface:#2F2F2F; --ink:#EDEDED; --muted:#A8ABB3; --line:#404040;
     --accent:#8393FF; --accent-ink:#252525; --accent-soft:#30365A; color-scheme:dark;
+    --rim:rgba(255,255,255,.38); --rim-2:rgba(255,255,255,.2); --rim-glow:rgba(255,255,255,.09);
     --exam:#F06595; --assign:#8393FF; --project:#3DD6A0; --other:#98A2B8; --danger:#FF8787;
   }
 }
 :root[data-theme="dark"]{
   --bg:#252525; --surface:#2F2F2F; --ink:#EDEDED; --muted:#A8ABB3; --line:#404040;
   --accent:#8393FF; --accent-ink:#252525; --accent-soft:#30365A; color-scheme:dark;
+    --rim:rgba(255,255,255,.38); --rim-2:rgba(255,255,255,.2); --rim-glow:rgba(255,255,255,.09);
   --exam:#F06595; --assign:#8393FF; --project:#3DD6A0; --other:#98A2B8; --danger:#FF8787;
 }
 :root[data-round="sharp"]{--r:4px}
@@ -25,7 +28,7 @@
 @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
 
 *{box-sizing:border-box}
-html{background:var(--bg)}
+html{background:var(--bg); -webkit-tap-highlight-color:transparent}
 body{
   margin:0; min-height:100vh; color:var(--ink); font:15px/1.6 var(--f-body);
   background:var(--bgx-img,none) var(--bgx-col,var(--bg)); background-attachment:fixed;
@@ -41,7 +44,14 @@ p{margin:.2em 0 1em}
   display:flex; flex-direction:column; gap:12px; border-inline-end:1px solid var(--line);
   background:color-mix(in srgb,var(--surface) 70%,transparent);
 }
-:root[data-glass="on"] .side{backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4)}
+/* liquid glass: #sd-lens (lens.rs) bends what is behind the edges, the shadows are the light on the rim */
+:root[data-glass="on"] .side{
+  background:color-mix(in srgb,var(--surface) 30%,transparent);
+  backdrop-filter:url(#sd-lens) saturate(1.7); -webkit-backdrop-filter:url(#sd-lens) saturate(1.7);
+  box-shadow:inset 1.5px 1.5px 1px var(--rim), inset -1.5px -1.5px 1px var(--rim-2), inset 0 0 16px var(--rim-glow);
+}
+:root[data-glass="on"] .nav-btn[aria-current="page"]{box-shadow:inset 0 1px 1px var(--rim), inset 0 -2px 6px rgba(0,0,0,.25)}
+.lens{position:absolute; width:0; height:0; overflow:hidden}
 :root[data-glass="off"] .side{background:var(--surface)}
 .brand{font:700 1.2rem var(--f-display); padding:4px 10px 12px}
 .nav-list{display:flex; flex-direction:column; gap:4px; flex:1}
@@ -72,6 +82,13 @@ p{margin:.2em 0 1em}
 .sw{width:28px; height:28px; border-radius:50%; border:2px solid var(--line); background:var(--sw,transparent); cursor:pointer; padding:0}
 .sw.none{background:repeating-linear-gradient(45deg,var(--line) 0 4px,transparent 4px 8px)}
 .sw.on{outline:3px solid var(--accent); outline-offset:2px}
+.sw.own{display:block; position:relative; background:var(--sw,conic-gradient(#f43,#fc0,#3c6,#0cf,#66f,#e4c,#f43))}
+.sw.own input{position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+.sw.own:has(input:focus-visible){outline:3px solid var(--accent); outline-offset:2px}
+input[type="color"]{width:28px; height:28px; padding:0; border:2px solid var(--line); border-radius:50%; background:none; cursor:pointer; overflow:hidden}
+input[type="color"]::-webkit-color-swatch-wrapper{padding:0}
+input[type="color"]::-webkit-color-swatch{border:0; border-radius:50%}
+select,input[type="time"]{padding:9px 10px; border-radius:var(--r); border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit}
 .slider{display:flex; align-items:center; gap:10px}
 .slider input{width:min(220px,40vw); accent-color:var(--accent)}
 .slider output{min-width:3ch; font-variant-numeric:tabular-nums; color:var(--muted)}
@@ -89,19 +106,21 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 /* phone: the menu becomes a bar along the bottom */
 @media (max-width:700px){
   .shell{flex-direction:column}
-  .pane{padding:20px 16px calc(96px + env(safe-area-inset-bottom,0px))}
+  .pane{padding:20px 16px calc(104px + env(safe-area-inset-bottom,0px))}
+  /* a floating bar: all four corners are there for the glass to bend the light */
   .side{
-    position:fixed; inset:auto 0 0 0; width:auto; height:auto; flex-direction:row; align-items:center; z-index:5;
-    padding:8px max(8px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px));
-    border-inline-end:0; border-top:1px solid var(--line);
+    position:fixed; inset:auto 12px calc(12px + env(safe-area-inset-bottom,0px)) 12px; width:auto; height:auto;
+    flex-direction:row; align-items:center; z-index:5; padding:8px; border:1px solid var(--line); border-radius:30px;
   }
+  :root[data-glass="on"] .side{border-color:transparent; box-shadow:inset 1.5px 1.5px 1px var(--rim), inset -1.5px -1.5px 1px var(--rim-2), inset 0 0 16px var(--rim-glow), 0 10px 28px rgba(20,24,50,.22)}
+  .nav-btn[aria-current="page"]{border-radius:22px}
   .brand{display:none}
   .nav-list{flex-direction:row; justify-content:space-around; overflow-x:auto}
   .nav-btn{padding:8px 10px; font-size:13px; text-align:center}
   .theme-btn{width:36px; height:36px}
   .row{flex-direction:column; align-items:flex-start}
   .row-ctl{max-width:100%}
-  .swatches{justify-content:flex-start}
+  .swatches{display:grid; grid-template-columns:repeat(5,28px); gap:12px}
 }
 
 /* ---------- planner screens ---------- */

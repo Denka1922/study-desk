@@ -723,7 +723,7 @@ fn groups_card(c: Ctx) -> impl IntoView {
                 {move || text_input(c.t("cal.groupName"), name, "text", c.t("cal.groupPh"))}
                 <div class="field">
                     <span>{move || c.t("cal.groupColor")}</span>
-                    {swatches(COLORS.iter().map(|x| x.to_string()).collect(), move || color.get(), move |v| color.set(v))}
+                    {swatches(COLORS.iter().map(|x| x.to_string()).collect(), move || color.get(), move |v| color.set(v), None)}
                 </div>
             </div>
             {move || err.get().map(|k| view! { <p class="err" role="alert">{c.t(k)}</p> })}

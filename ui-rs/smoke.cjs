@@ -314,6 +314,18 @@ async function until(page, fn, arg) {
   await until(pph, () => window.__scheduled.length === 0);
   check('turning reminders off clears them', true);
   check('the phone view has no console errors', phprob.length === 0, phprob.join(' | '));
+  // the floating glass bar, and the interface size on a phone
+  await until(pph, () => {
+    const s = document.querySelector('.side'), f = document.querySelector('#sd-lens');
+    return !!f && +f.getAttribute('width') === s.offsetWidth && +f.getAttribute('height') === s.offsetHeight;
+  });
+  check('the glass lens is the size of the bottom bar', await pph.evaluate(() => getComputedStyle(document.querySelector('.side')).backdropFilter.includes('sd-lens')));
+  await pph.getByRole('button', { name: 'Appearance', exact: true }).click();
+  await pph.getByRole('button', { name: '125%', exact: true }).click();
+  await until(pph, () => document.documentElement.style.zoom === '1.25');
+  check('a larger interface size applies on a phone, without sideways scrolling', await pph.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+  await pph.getByRole('button', { name: '100%', exact: true }).click();
+
   await ph.close();
 
   // 12. sync: a stand-in PC program (window.studyDesk.sync) and a stand-in phone (Capacitor's native HTTP) talking through node,
