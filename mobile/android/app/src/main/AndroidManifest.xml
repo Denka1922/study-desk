@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="false"
@@ -25,6 +26,16 @@
 
         </activity>
 
+        <!-- Focus mode's app blocking; runs only while the focus timer counts down. -->
+        <service
+            android:name=".FocusBlockService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Study focus timer: covers social media and AI apps the user chose to stay away from, until the timer ends or is stopped" />
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -41,5 +52,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Camera: only to read the sync QR code shown on the PC. Not required, the code can also be pasted. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- In-app updates: hand a downloaded APK to Android's installer. Remove for Google Play (see PLAY-STORE.md). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Focus mode: see which app is on the screen and cover the blocked ones (see PRIVACY.md and PLAY-STORE.md). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

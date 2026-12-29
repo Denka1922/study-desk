@@ -114,4 +114,20 @@ const settings = {
   openFolder: a => setcall('files:open', a),
 };
 
-contextBridge.exposeInMainWorld('studyDesk', { ai, sync, voice, settings });
+// Updates: what the newest release is, and fetch and open one of its installers (checked against its checksum by the program).
+const UPP = 'study-desk:update:';
+const upcall = (name, arg) => ipcRenderer.invoke(UPP + name, arg).then(r => {
+  if (r && r.ok) return r.value;
+  return Promise.reject({ kind: 'bad', message: 'The update did not work.' });
+});
+const updates = {
+  version: 1,
+  latest: () => upcall('latest'),
+  install: a => upcall('install', a),
+};
+
+// Reminders: the computer program keeps the clock, also while its window is in the tray.
+const remind = name => arg => ipcRenderer.invoke('study-desk:reminders:' + name, arg).then(r => { if (r && r.ok) return r.value; throw new Error('reminders'); });
+const reminders = { set: remind('set'), focus: remind('focus'), test: remind('test') };
+
+contextBridge.exposeInMainWorld('studyDesk', { ai, sync, voice, settings, updates, reminders });

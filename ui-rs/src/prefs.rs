@@ -12,6 +12,7 @@ pub const LANG_KEY: &str = "study-desk-lang-v1";
 pub const COLORS: [&str; 8] = ["#2540D9", "#0CA5B0", "#0B8F63", "#F5A623", "#E8590C", "#D6336C", "#7048E8", "#5F6B85"];
 pub const SIZES: [u32; 4] = [90, 100, 112, 125];
 pub const LEADS: [u32; 5] = [0, 1, 2, 3, 7];
+pub const CLASS_LEADS: [u32; 5] = [0, 5, 10, 15, 30];
 pub const GRADS: [(&str, [&str; 2]); 6] = [
     ("ocean", ["#2540D9", "#16B8F3"]),
     ("sunset", ["#FF7A18", "#E5266E"]),
@@ -46,6 +47,14 @@ pub struct Prefs {
     pub size: u32,
     pub round: String,
     pub motion: bool,
+    /// the pass mark in percent
+    pub pass: u32,
+    /// minutes before a lesson to remind, 0 for never
+    #[serde(rename = "nClass")]
+    pub n_class: u32,
+    /// focus timer: minutes of work and of break
+    pub focus: u32,
+    pub rest: u32,
 }
 
 impl Default for Prefs {
@@ -67,6 +76,10 @@ impl Default for Prefs {
             size: 100,
             round: "normal".into(),
             motion: true,
+            pass: 50,
+            n_class: 10,
+            focus: 25,
+            rest: 5,
         }
     }
 }
@@ -121,14 +134,17 @@ impl Prefs {
             n_on: o.get("nOn") == Some(&Value::Bool(true)),
             n_lead,
             n_time: match s("nTime") { Some(x) if time_ok(x) => x.into(), _ => d.n_time },
+            pass: int(o.get("pass"), 1, 100, d.pass),
+            n_class: o.get("nClass").and_then(Value::as_f64).map(|n| n as u32).filter(|n| CLASS_LEADS.contains(n)).unwrap_or(d.n_class),
+            focus: int(o.get("focus"), 1, 180, d.focus),
+            rest: int(o.get("rest"), 1, 60, d.rest),
         }
     }
 
     /// "Reset appearance": every look setting goes back to its default; the planner and reminder settings stay.
     pub fn reset_look(&mut self) {
-        let keep = (self.range, self.n_on, self.n_lead, self.n_time.clone());
-        *self = Prefs::default();
-        (self.range, self.n_on, self.n_lead, self.n_time) = keep;
+        let keep = self.clone();
+        *self = Prefs { range: keep.range, n_on: keep.n_on, n_lead: keep.n_lead, n_time: keep.n_time, pass: keep.pass, n_class: keep.n_class, focus: keep.focus, rest: keep.rest, ..Prefs::default() };
     }
 
     fn stops(&self) -> Option<Vec<String>> {
@@ -249,11 +265,11 @@ mod tests {
     #[test]
     fn keeps_the_javascript_field_names() {
         let v = serde_json::to_value(Prefs::default()).unwrap();
-        for k in ["nOn", "nLead", "nTime", "glass", "bg", "color", "g", "c1", "c2", "angle", "strength", "range", "accent", "size", "round", "motion"] {
+        for k in ["nOn", "nLead", "nTime", "glass", "bg", "color", "g", "c1", "c2", "angle", "strength", "range", "accent", "size", "round", "motion", "pass", "nClass", "focus", "rest"] {
             assert!(v.get(k).is_some(), "missing {k}");
         }
         // what the old page saved loads back unchanged
-        let saved = r##"{"glass":true,"bg":"gradient","color":"#2540D9","g":"custom","c1":"#112233","c2":"#445566","angle":90,"strength":55,"range":21,"nOn":true,"nLead":3,"nTime":"07:30","accent":"#E8590C","size":125,"round":"sharp","motion":true}"##;
+        let saved = r##"{"glass":true,"bg":"gradient","color":"#2540D9","g":"custom","c1":"#112233","c2":"#445566","angle":90,"strength":55,"range":21,"nOn":true,"nLead":3,"nTime":"07:30","accent":"#E8590C","size":125,"round":"sharp","motion":true,"pass":50,"nClass":10,"focus":25,"rest":5}"##;
         let p = Prefs::cleaned(Some(&serde_json::from_str(saved).unwrap()));
         assert_eq!(serde_json::to_value(&p).unwrap(), serde_json::from_str::<Value>(saved).unwrap());
     }

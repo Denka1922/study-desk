@@ -13,21 +13,21 @@ use wasm_bindgen::{closure::Closure, JsCast};
 use web_sys::HtmlElement;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Theme {
+pub(crate) enum Theme {
     Auto,
     Light,
     Dark,
 }
 
 impl Theme {
-    fn parse(s: &str) -> Self {
+    pub(crate) fn parse(s: &str) -> Self {
         match s {
             "light" => Theme::Light,
             "dark" => Theme::Dark,
             _ => Theme::Auto,
         }
     }
-    fn stored(self) -> &'static str {
+    pub(crate) fn stored(self) -> &'static str {
         match self {
             Theme::Auto => "auto",
             Theme::Light => "light",
@@ -306,7 +306,9 @@ pub fn App() -> impl IntoView {
     let state = RwSignal::new(model::normalize(load(STORE_KEY).and_then(|s| serde_json::from_str::<Value>(&s).ok()).as_ref(), &mut screens::new_id));
     let td = screens::today();
     let ym = model::parts(&td).map_or((2026, 1), |p| (p.0, p.1));
-    let c = Ctx { lang, state, prefs, page, sel: RwSignal::new(td), month: RwSignal::new(ym), edit: RwSignal::new(None) };
+    let timer = RwSignal::new(crate::focus::Timer::parse(load(crate::focus::KEY).as_deref()));
+    let c = Ctx { lang, state, prefs, page, sel: RwSignal::new(td), month: RwSignal::new(ym), edit: RwSignal::new(None), timer, now: RwSignal::new(0.0) };
+    crate::extras::run_focus(c);
     let tab = RwSignal::new(Tab::Look);
     let tick = RwSignal::new(0u32);
     watch_surroundings(tick);
@@ -395,11 +397,14 @@ pub fn App() -> impl IntoView {
                 {move || match page.get() {
                     Page::Overview => screens::overview(c).into_any(),
                     Page::Calendar => screens::calendar(c).into_any(),
+                    Page::Timetable => crate::extras::timetable(c).into_any(),
+                    Page::Focus => crate::extras::focus_page(c).into_any(),
+                    Page::Search => crate::extras::search(c).into_any(),
                     Page::Todo => screens::todo(c).into_any(),
                     Page::Grades => screens::grades(c).into_any(),
                     Page::Links => screens::links(c).into_any(),
                     Page::Tutor => crate::aitutor::screen(ai).into_any(),
-                    Page::Settings => settings(lang, theme, prefs, tab, ai).into_any(),
+                    Page::Settings => settings(c, theme, tab, ai).into_any(),
                 }}
             </main>
             {crate::voice::card(ai)}
@@ -409,23 +414,28 @@ pub fn App() -> impl IntoView {
     }
 }
 
-fn settings(lang: RwSignal<String>, theme: RwSignal<Theme>, prefs: RwSignal<Prefs>, tab: RwSignal<Tab>, ai: crate::aitutor::Tutor) -> impl IntoView {
+fn settings(c: Ctx, theme: RwSignal<Theme>, tab: RwSignal<Tab>, ai: crate::aitutor::Tutor) -> impl IntoView {
+    let (lang, prefs) = (c.lang, c.prefs);
     // Read here on purpose: when the language changes this whole screen is built again in the new language.
     let l = lang.get();
     let tt = |k: &str| i18n::t(&l, k, &[]);
+    let mut names = vec![
+        (Tab::Look, tt("settings.tab.look")),
+        (Tab::General, tt("settings.tab.general")),
+        (Tab::Notify, tt("settings.tab.notify")),
+    ];
+    // the phone app has no meters to show
+    if !crate::bridge::native_phone() {
+        names.push((Tab::Perf, tt("settings.tab.performance")));
+    }
     let tabs = seg(
-        vec![
-            (Tab::Look, tt("settings.tab.look")),
-            (Tab::General, tt("settings.tab.general")),
-            (Tab::Notify, tt("settings.tab.notify")),
-            (Tab::Perf, tt("settings.tab.performance")),
-        ],
+        names,
         move || tab.get(),
         move |v| tab.set(v),
     );
     let panel = move || match tab.get() {
         Tab::Look => look_panel(lang.get_untracked(), theme, prefs).into_any(),
-        Tab::General => general_panel(lang, prefs, ai).into_any(),
+        Tab::General => general_panel(c, theme, ai).into_any(),
         Tab::Notify if reminders::available() => notify_panel(lang, prefs).into_any(),
         Tab::Notify => bridge_panel(lang.get_untracked(), "nt.title", "nt.sub", "nt.phoneOnly").into_any(),
         Tab::Perf if devpanels::available() => devpanels::performance(lang).into_any(),
@@ -613,6 +623,14 @@ fn notify_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>) -> impl IntoView
             view! { <option value=n.to_string() selected=move || prefs.get().n_lead == n>{i18n::t(&l, &format!("nt.lead{n}"), &[])}</option> }
         })
         .collect_view();
+    let classes = crate::prefs::CLASS_LEADS
+        .iter()
+        .map(|n| {
+            let n = *n;
+            let text = if n == 0 { tt("nt.classOff") } else { i18n::t(&l, "nt.classBefore", &[("n", &n.to_string())]) };
+            view! { <option value=n.to_string() selected=move || prefs.get().n_class == n>{text}</option> }
+        })
+        .collect_view();
     view! {
         <section class="card">
             <h2>{tt("nt.title")}</h2>
@@ -641,9 +659,21 @@ fn notify_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>) -> impl IntoView
                     } />
                 },
             )}
+            {row(
+                tt("nt.class"),
+                None,
+                view! {
+                    <select aria-label=tt("nt.class") on:change=move |e| {
+                        if let Ok(n) = event_target_value(&e).parse::<u32>() {
+                            prefs.update(|p| p.n_class = n);
+                        }
+                    }>{classes}</select>
+                },
+            )}
             <button type="button" class="btn" on:click=test>{tt("nt.test")}</button>
             <p class="muted" role="status">{move || msg.get().map(|k| i18n::t(&lang.get(), k, &[]))}</p>
             <p class="muted">{tt("nt.hint")}</p>
+            {(!crate::bridge::native_phone()).then(|| view! { <p class="muted">{tt("nt.hintPc")}</p> })}
         </section>
     }
 }
@@ -659,7 +689,8 @@ fn bridge_panel(l: String, title: &str, sub: &str, note: &str) -> impl IntoView 
     }
 }
 
-fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>, ai: crate::aitutor::Tutor) -> impl IntoView {
+fn general_panel(c: Ctx, theme: RwSignal<Theme>, ai: crate::aitutor::Tutor) -> impl IntoView {
+    let (lang, prefs) = (c.lang, c.prefs);
     let l = lang.get_untracked();
     let tt = |k: &str| i18n::t(&l, k, &[]);
     let lc = l.clone();
@@ -684,6 +715,18 @@ fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>, ai: crate::aitu
                 {seg([1, 3, 7, 14, 30].map(|n| (n, n.to_string())).to_vec(), move || prefs.get().range, move |v| prefs.update(|p| p.range = v))}
             </div>
         </section>
+        <section class="card">
+            <h2>{tt("gr.settings")}</h2>
+            {row(tt("gr.passMark"), Some(tt("gr.passHint")), view! {
+                <input type="number" class="num" min="1" max="100" aria-label=tt("gr.passMark") prop:value=move || prefs.get().pass.to_string()
+                    on:change=move |e| {
+                        if let Ok(n) = event_target_value(&e).parse::<u32>() {
+                            prefs.update(|p| p.pass = n.clamp(1, 100));
+                        }
+                    } />
+            })}
+        </section>
+        {crate::backup::card(c, theme, ai)}
         <section class="card">
             <h2>{tt("lg.title")}</h2>
             <p class="muted">{tt("lg.sub")}</p>
@@ -713,6 +756,9 @@ fn general_panel(lang: RwSignal<String>, prefs: RwSignal<Prefs>, ai: crate::aitu
         </section>
         {if devpanels::available() {
             view! { {devpanels::storage(lang)} {devpanels::files(lang)} }.into_any()
+        } else if crate::bridge::native_phone() {
+            // storage and folders are the computer program's: the phone does not mention them
+            ().into_any()
         } else {
             view! {
                 {bridge_panel(l.clone(), "st.title", "st.sub", "st.desktopOnly")}

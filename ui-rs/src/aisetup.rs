@@ -148,7 +148,7 @@ fn err_text(t: Tutor, e: bridge::BridgeError) -> String {
 
 pub fn screen(t: Tutor) -> impl IntoView {
     view! {
-        <div class="view-head"><div><h1>{move || t.tr("nav.tutor")}</h1><p class="sub">{move || if tutor::bridge_ai() { t.tr("ail.chooseSub") } else { t.tr("ait.setupSub") }}</p></div></div>
+        <div class="view-head ai-head"><div><h1>{move || t.tr("nav.tutor")}</h1><p class="sub">{move || if tutor::bridge_ai() { t.tr("ail.chooseSub") } else { t.tr("ait.setupSub") }}</p></div></div>
         {move || {
             if !tutor::bridge_ai() {
                 return api_form(t).into_any();

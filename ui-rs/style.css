@@ -259,7 +259,6 @@ fieldset.field{border:0; padding:0; margin:8px 0}
 .ai-bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
 .ai-bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .ai-courses,.ai-lessons{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.ai-courses{padding:16px 22px 22px}
 .ai-course-card{display:grid;gap:6px;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--ink);cursor:pointer;font:inherit}
 .ai-course-card:hover{border-color:var(--muted)}
 .ai-lesson-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
@@ -379,3 +378,129 @@ fieldset.field{border:0; padding:0; margin:8px 0}
 .quick .tile{width:24px; height:24px; font-size:12px}
 /* the phone's bottom bar has no room for these */
 @media (max-width:700px){.app-ver,.quick{display:none} .nav-btn{white-space:nowrap}}
+
+/* ---------- AI Tutor: focused reading (one column, large type, few buttons) ---------- */
+.sub{color:var(--muted); font-size:.92em}
+.ai-head,.ai-source,.ai-panel,.read{max-width:680px; margin-inline:auto}
+.panel{background:var(--surface); border:1px solid var(--line); border-radius:var(--r); margin-block:16px}
+.panel-b{padding:20px 22px 24px}
+.read{font-size:1.125rem; line-height:1.75; overflow-wrap:anywhere}
+.read-bar{display:flex; align-items:center; flex-wrap:wrap; gap:4px 16px; font-size:14px; color:var(--muted); margin-bottom:10px}
+.read-bar .ai-linkbtn{color:var(--muted); text-decoration:none; text-align:start; min-height:44px}
+.read-bar .ai-linkbtn:hover{color:var(--ink)}
+.read-bar .btn{margin:0}
+.read-pos{margin-inline-start:auto; white-space:nowrap; font-variant-numeric:tabular-nums}
+.read-pos~.vc-open{margin-inline-start:0}
+.read .ai-bar{height:4px}
+.read-head{margin:28px 0 24px}
+.read-head h1{font-size:clamp(1.9rem,5vw,2.6rem); line-height:1.15; letter-spacing:-.015em; margin:0; text-wrap:balance}
+.read .lead{margin:12px 0 0; color:var(--muted); font-size:1.15rem; line-height:1.6; text-wrap:pretty}
+.read p,.read li{text-wrap:pretty}
+.read .ai-sec{gap:8px; margin-top:32px}
+.read .ai-sec h4{font:700 1.4rem var(--f-display); line-height:1.3; margin:0 0 4px}
+.read .ai-sec p,.read .ai-sec ul,.read .ai-sec ol{margin:0 0 12px}
+.read .ai-sec li{margin-bottom:6px}
+.read .ai-sec li::marker{color:var(--accent)}
+.read .ai-example{background:var(--accent-soft); border-radius:calc(var(--r) + 4px); padding:20px 22px}
+.read .ai-box{background:var(--surface); font-size:1rem; margin:4px 0 16px}
+.read .ai-formula{background:var(--surface); font-size:1.05rem; padding:16px}
+.read-part{margin-top:48px; padding-top:28px; border-top:1px solid var(--line)}
+.read-part h2,.read-part h4,.read .ai-chat h4{font:700 1.3rem var(--f-display); margin:0 0 16px}
+.read .ai-qs{gap:28px}
+.read .ai-opts{gap:10px; margin-top:12px}
+.read .ai-opt{gap:12px; align-items:center; min-height:52px; padding:12px 16px; border-radius:var(--r); background:var(--surface); line-height:1.5}
+.read .ai-opt input{margin:0; flex:none; width:18px; height:18px; accent-color:var(--accent)}
+.read .ai-opt:hover{border-color:var(--muted)}
+.read .ai-opt:has(input:checked){border-color:var(--accent); background:var(--accent-soft)}
+.read ul.ai-opts .ai-opt{display:block}
+.read .ai-opt.right{border-color:var(--accent); background:var(--accent-soft)}
+.read .ai-opt.wrong{border-color:var(--danger)}
+.read .ai-expl{font-size:1rem; margin-top:10px}
+.btn.big{min-height:52px; padding:12px 28px; font-size:1.05rem; font-weight:600}
+.btn:disabled{opacity:.5; cursor:default}
+.btn:active:not(:disabled){transform:scale(.97)}
+.read-next{display:flex; justify-content:flex-end; margin-top:28px}
+.arr{display:inline-block; margin-inline-start:6px}
+:root[dir="rtl"] .arr{transform:scaleX(-1)}
+.read .ai-chat{margin-top:48px; padding-top:28px; font-size:1rem}
+.read .ai-ask input{min-height:48px; padding:10px 14px; border-radius:var(--r); border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit}
+.read .ai-ask .btn{margin:0}
+.read .ai-ask{flex-wrap:wrap}
+.read .ai-ask input{flex:1 1 200px}
+.read .ai-lessons{gap:0; margin-top:28px}
+.read .ai-lesson-row{border:0; border-top:1px solid var(--line); border-radius:0; padding:18px 0; gap:16px}
+.read .ai-lesson-row:last-child{border-bottom:1px solid var(--line)}
+.read .ai-lesson-row .sub{line-height:1.5}
+.read .ai-lesson-row .btn{margin:0}
+.read .ai-num{width:32px; height:32px; background:var(--accent-soft); color:var(--ink)}
+.read .ai-state,.read .ai-note,.read .ai-status,.read .ai-usage,.read .err{font-size:14px}
+.read .actions{display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:8px}
+.read .actions .btn{margin:0}
+.read .ai-del{margin-top:40px}
+.read .ai-form{gap:18px}
+.read .ai-form .field{max-width:none; font-size:14px}
+.read .ai-topic span{font:700 1.2rem var(--f-display)}
+.read .ai-topic textarea{font-size:1.125rem; line-height:1.6; padding:16px; border-radius:calc(var(--r) + 4px); resize:vertical; min-height:120px}
+.read .ai-fs{gap:16px}
+.read .ai-courses{gap:12px}
+.read .ai-course-card{border-radius:calc(var(--r) + 4px); padding:18px 20px; line-height:1.5}
+.read .ai-course-card strong{font:700 1.2rem var(--f-display)}
+.read .ai-rq{background:var(--surface); border-radius:calc(var(--r) + 4px); padding:18px 20px}
+.read .ai-rev{background:var(--surface); border-radius:calc(var(--r) + 4px); padding:8px 22px 22px}
+.read .ai-dots{justify-content:flex-start}
+.read .ai-dot{width:40px; height:40px}
+.read textarea:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+@media (max-width:560px){
+  .read{font-size:1.0625rem}
+  .read .ai-lesson-row{gap:8px 14px}
+  .read-next .btn{width:100%}
+}
+
+/* ---------- steps, timetable, focus, search, backup ---------- */
+.agenda li.stepped{flex-wrap:wrap}
+.steps-btn{align-self:flex-start; min-height:28px; font-size:13px; color:var(--accent); text-align:start}
+.subs{flex-basis:100%; padding-inline-start:56px}
+.sub-row{display:flex; align-items:center; gap:8px}
+.sub-row label{flex:1; min-width:0; display:flex; align-items:center; gap:10px; min-height:40px; cursor:pointer; overflow-wrap:anywhere}
+.sub-row input{width:18px; height:18px; flex:none; accent-color:var(--accent)}
+.sub-row label.done span{text-decoration:line-through; color:var(--muted)}
+.sub-new{display:flex; gap:8px; margin-top:4px}
+.sub-new input,.search-in,input.num{padding:9px 10px; border-radius:var(--r); border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit; min-width:0}
+.sub-new input{flex:1}
+.sub-new .btn{margin:0}
+input.num{width:6.5em; font-variant-numeric:tabular-nums}
+.search-in{width:100%; min-height:48px; font-size:1.05rem; margin-bottom:8px}
+.file-pick{margin-top:16px}
+.file-pick input{padding:8px 0; border:0; background:none}
+.agenda .d.lesson-time{min-width:52px; font-variant-numeric:tabular-nums}
+.agenda .d.lesson-time b{font-size:1rem}
+.day-name{text-transform:capitalize}
+.card.day.today{border-color:var(--accent)}
+.card.day.today .day-name{color:var(--accent)}
+.focus-face{text-align:center; padding:28px 20px}
+.focus-face p{margin:0}
+.clock{font:700 clamp(4rem,18vw,7rem) var(--f-display); line-height:1.1; font-variant-numeric:tabular-nums; direction:ltr}
+.focus-face .bar{max-width:360px; margin:8px auto 8px}
+.focus-btns{display:flex; flex-wrap:wrap; justify-content:center; gap:10px}
+.focus-row{display:grid; grid-template-columns:minmax(0,1fr) minmax(60px,2fr) auto; align-items:center; gap:12px; padding:8px 0}
+.focus-row span:first-child{overflow-wrap:anywhere}
+@media (max-width:700px){.subs{padding-inline-start:0}}
+/* ten pages: the menu scrolls when the window is short */
+@media (min-width:701px){.side{overflow-y:auto} .nav-list{flex:1 0 auto}}
+.read-bar{flex-wrap:nowrap}
+.read-bar .ai-linkbtn{min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.read-bar .btn{white-space:nowrap}
+.read .ai-msg.you{background:var(--accent-soft)}
+.read .ai-msg.tutor{background:var(--surface)}
+.read .ai-del .btn.quiet.danger{background:none; color:var(--danger)}
+.read .ai-lessons+.actions{margin-top:28px}
+.read .actions~.ai-rev,.read .actions~.ai-qs{margin-top:28px}
+input[type="file"]::file-selector-button{margin-inline-end:12px; padding:9px 16px; border-radius:var(--r); border:1px solid var(--line); background:var(--surface); color:var(--ink); font:inherit; cursor:pointer}
+/* a narrow screen: the buttons of a task go under it, the title keeps its room */
+@media (max-width:700px){
+  .agenda li.stepped .t{flex-basis:calc(100% - 150px)}
+  .agenda li.stepped .rel+.btn{margin-inline-start:auto}
+  /* "Delete? Yes / No" takes its own line instead of squeezing the title or widening the page */
+  .agenda li:has(.ask){flex-wrap:wrap}
+  .agenda li .ask{flex-basis:100%; flex-wrap:wrap; justify-content:flex-end}
+}

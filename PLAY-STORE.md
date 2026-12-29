@@ -70,6 +70,10 @@ The Console asks for several things before production. Typical ones (the Console
 
 Reminders (new in 1.2.0): the app plans local notifications on the phone with `@capacitor/local-notifications`. It asks for the notification permission only when the user turns Reminders on; the plugin also adds the boot, wake-lock and exact-alarm permissions it needs to ring on time. Nothing is sent anywhere, so the data safety form does not change. Mention the notification and alarm permissions if the Play Console asks about them.
 
+Focus mode's app blocking (new in 1.3.1) uses usage access (`PACKAGE_USAGE_STATS`), "display over other apps" (`SYSTEM_ALERT_WINDOW`) and a `specialUse` foreground service. Before publishing, fill in the Play Console declaration for the foreground service and describe why the two permissions are needed; Google may ask for a short video of the feature.
+
+**Before every Google Play build, turn the in-app update off.** Google Play does not allow an app to update itself. In `mobile/android/app/src/main/AndroidManifest.xml` delete the `REQUEST_INSTALL_PACKAGES` line, and in `MainActivity.java` delete the `registerPlugin(AppUpdatePlugin.class);` line. The app then never shows the update notice; Google Play updates it.
+
 The app contains the AI Tutor. It sends the user's text to the AI service the user chooses, with the user's own key. Google Play has its own rules for apps that offer **AI-generated content** (for example a way for users to report offensive output) and for declaring data sent to third parties in the **data safety** form. Meeting them may need a small change to the app. That change is not part of this project; decide before you submit. Ask Claude for help with it. The Android app has only the API key way of using the AI Tutor: there is no Local and no CLI AI on Android (they need the Windows or Mac program), so the Local and CLI screens never appear there.
 
 ## 8. After it is published: link it on the download page

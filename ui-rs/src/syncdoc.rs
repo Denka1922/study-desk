@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const GONE_DAYS: u64 = 90;
 pub const MAX_ITEMS: usize = 5000;
-const KINDS: [&str; 5] = ["event", "task", "link", "course", "group"];
+const KINDS: [&str; 7] = ["event", "task", "link", "course", "group", "class", "focus"];
 const DAY_MS: u64 = 86_400_000;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -172,6 +172,12 @@ pub fn items_of(s: &State, courses: &[Course]) -> BTreeMap<String, (String, Valu
     for c in courses {
         put("course", &c.id, json!(c));
     }
+    for c in &s.classes {
+        put("class", &c.id, json!(c));
+    }
+    for x in &s.sessions {
+        put("focus", &x.id, json!(x));
+    }
     m
 }
 
@@ -249,6 +255,8 @@ pub fn apply(doc: &Doc, prev: &State, courses: &[Course]) -> (State, Vec<Course>
             "link" => "links",
             "group" => "groups",
             "course" => "courses",
+            "class" => "classes",
+            "focus" => "sessions",
             _ => continue,
         };
         let mut d = e.d.clone();
@@ -261,6 +269,8 @@ pub fn apply(doc: &Doc, prev: &State, courses: &[Course]) -> (State, Vec<Course>
             "tasks" => prev.tasks.iter().position(|x| x.id == id),
             "links" => prev.links.iter().position(|x| x.id == id),
             "courses" => courses.iter().position(|x| x.id == id),
+            "classes" => prev.classes.iter().position(|x| x.id == id),
+            "sessions" => prev.sessions.iter().position(|x| x.id == id),
             _ => prev.groups.iter().position(|x| x.id == id),
         }
         .unwrap_or(usize::MAX)
@@ -268,7 +278,7 @@ pub fn apply(doc: &Doc, prev: &State, courses: &[Course]) -> (State, Vec<Course>
     for (name, list) in lists.iter_mut() {
         list.sort_by_key(|v| position(name, v["id"].as_str().unwrap_or("")));
     }
-    let raw = json!({ "events": lists.get("events"), "tasks": lists.get("tasks"), "links": lists.get("links"), "groups": lists.get("groups") });
+    let raw = json!({ "events": lists.get("events"), "tasks": lists.get("tasks"), "links": lists.get("links"), "groups": lists.get("groups"), "classes": lists.get("classes"), "sessions": lists.get("sessions") });
     let mut next = model::normalize(Some(&raw), &mut || "sync".to_string());
     if next.events.len() + next.tasks.len() + next.links.len() == 0 {
         next.events = prev.events.iter().filter(|x| x.sample).cloned().collect();

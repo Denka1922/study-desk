@@ -1,6 +1,6 @@
 [package]
 name = "study-desk-ui"
-version = "1.3.0"
+version = "1.3.1"
 edition = "2021"
 description = "Study Desk interface written in Rust (Leptos, compiled to WebAssembly)"
 license = "MIT"
@@ -42,6 +42,7 @@ web-sys = { version = "0.3", features = [
   "MediaRecorder", "MediaRecorderOptions", "BlobEvent", "Blob", "BlobPropertyBag", "RecordingState", "KeyboardEvent",
   "SpeechSynthesis", "SpeechSynthesisUtterance", "SpeechSynthesisVoice", "SpeechSynthesisErrorEvent", "SpeechSynthesisErrorCode",
   "DragEvent", "DataTransfer", "ResizeObserver",
+  "HtmlInputElement", "HtmlAnchorElement", "Url", "File", "FileList", "SubmitEvent",
 ] }
 
 # The interface is its own build, apart from the desktop program in src-tauri/.

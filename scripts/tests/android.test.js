@@ -31,10 +31,11 @@ test('mobile package.json pins Capacitor 8.6.0 (plus the local notifications plu
   assert.deepStrictEqual(bad.map(b => b[0]), []);
 });
 
-test('manifest asks only for internet and the camera, with backup off', () => {
+test('manifest asks only for internet, the camera, installing its own update and focus blocking, with backup off', () => {
   const m = read(MAN);
   const perms = [...m.matchAll(/<uses-permission[^>]*android:name="([^"]+)"/g)].map(x => x[1]);
-  assert.deepStrictEqual(perms, ['android.permission.INTERNET', 'android.permission.CAMERA']);
+  assert.deepStrictEqual(perms, ['android.permission.INTERNET', 'android.permission.CAMERA', 'android.permission.REQUEST_INSTALL_PACKAGES',
+    'android.permission.PACKAGE_USAGE_STATS', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE']);
   assert.ok(!/<uses-permission-sdk-23/.test(m));
   assert.deepStrictEqual([...m.matchAll(/<uses-feature[^>]*>/g)].map(x => x[0].replace(/\s+/g, ' ')), ['<uses-feature android:name="android.hardware.camera" android:required="false" />']);
   assert.match(m, /android:allowBackup="false"/);
@@ -48,6 +49,34 @@ test('plain HTTP is allowed only because sync needs the local network, and the p
   const csp = read('app/index.html').match(/Content-Security-Policy" content="([^"]+)"/)[1];
   const connect = csp.match(/connect-src ([^;]+)/)[1].split(' ');
   assert.deepStrictEqual(connect, ['https://api.anthropic.com', 'https://api.openai.com', 'https://generativelanguage.googleapis.com']);
+});
+
+test('the update plugin is registered, and installs only a checked APK from this project', () => {
+  const dir = `${A}/app/src/main/java/app/studydesk/planner`;
+  assert.match(read(`${dir}/MainActivity.java`), /registerPlugin\(AppUpdatePlugin\.class\);/);
+  const j = read(`${dir}/AppUpdatePlugin.java`);
+  assert.ok(j.includes('https://github\\\\.com/Denka1922/study-desk/releases/download/'), 'URL is pinned to the project');
+  assert.match(j, /url\.matches\(APK_URL\)/);
+  assert.match(j, /MessageDigest\.getInstance\("SHA-256"\)/);
+  assert.match(j, /if \(!hex\.toString\(\)\.equals\(sha256\)\)/);
+});
+
+test('the backup plugin is registered and writes only where the user chose', () => {
+  const dir = `${A}/app/src/main/java/app/studydesk/planner`;
+  assert.match(read(`${dir}/MainActivity.java`), /registerPlugin\(BackupPlugin\.class\);\s*super\.onCreate/);
+  const j = read(`${dir}/BackupPlugin.java`);
+  assert.match(j, /ACTION_CREATE_DOCUMENT/);
+  assert.match(j, /getData\(\)\.remove\("text"\)/, 'a large backup must not end up in the saved screen state');
+  assert.doesNotMatch(read(MAN), /EXTERNAL_STORAGE/);
+});
+
+test('focus blocking is registered, ends by itself and keeps nothing', () => {
+  const dir = `${A}/app/src/main/java/app/studydesk/planner`;
+  assert.match(read(`${dir}/MainActivity.java`), /registerPlugin\(FocusBlockPlugin\.class\);/);
+  const s = read(`${dir}/FocusBlockService.java`);
+  assert.match(s, /currentTimeMillis\(\) >= until/);
+  assert.doesNotMatch(s, /SharedPreferences|HttpURLConnection|FileOutputStream/);
+  assert.match(read(MAN), /<service\s+android:name="\.FocusBlockService"\s+android:exported="false"/);
 });
 
 test('application id, name and version match the config and version.json', () => {

@@ -2,8 +2,9 @@
 //! methods; every rule (checks, sorting, counting) lives in model.rs where it is tested.
 
 use crate::app::{seg, swatches};
+use crate::extras;
 use crate::i18n;
-use crate::model::{self, diff_days, month_cells, parts, shift_month, NewItem, State};
+use crate::model::{self, diff_days, month_cells, parts, shift_month, Need, NewItem, State};
 use crate::prefs::{Prefs, COLORS};
 use leptos::prelude::*;
 
@@ -11,19 +12,25 @@ use leptos::prelude::*;
 pub enum Page {
     Overview,
     Calendar,
+    Timetable,
     Todo,
     Grades,
+    Focus,
+    Search,
     Links,
     Tutor,
     Settings,
 }
 
 impl Page {
-    pub const ALL: [Page; 7] = [Page::Overview, Page::Calendar, Page::Todo, Page::Grades, Page::Links, Page::Tutor, Page::Settings];
+    pub const ALL: [Page; 10] = [Page::Overview, Page::Calendar, Page::Timetable, Page::Todo, Page::Grades, Page::Focus, Page::Search, Page::Links, Page::Tutor, Page::Settings];
     pub fn key(self) -> &'static str {
         match self {
             Page::Overview => "nav.overview",
             Page::Calendar => "nav.calendar",
+            Page::Timetable => "nav.timetable",
+            Page::Focus => "nav.focus",
+            Page::Search => "nav.search",
             Page::Todo => "nav.todo",
             Page::Grades => "nav.grades",
             Page::Links => "nav.shortcuts",
@@ -46,6 +53,10 @@ pub struct Ctx {
     pub month: RwSignal<(i64, u32)>,
     /// the id of the item being edited, if any
     pub edit: RwSignal<Option<String>>,
+    /// the focus timer; it keeps running whichever screen is shown
+    pub timer: RwSignal<crate::focus::Timer>,
+    /// moves on while the timer runs, so that the clock is drawn again
+    pub now: RwSignal<f64>,
 }
 
 // ---------- the browser's clock and number/date formatting ----------
@@ -64,7 +75,7 @@ pub fn new_id() -> String {
 }
 
 /// A date in the language's own form, e.g. [("month","long"),("year","numeric")].
-fn fmt(lang: &str, date: &str, opts: &[(&str, &str)]) -> String {
+fn date_text(lang: &str, date: &str, opts: &[(&str, &str)]) -> String {
     let Some((y, m, d)) = parts(date) else { return date.to_string() };
     let dt = js_sys::Date::new_with_year_month_day(y as u32, m as i32 - 1, d as i32);
     let o = js_sys::Object::new();
@@ -77,17 +88,21 @@ fn fmt(lang: &str, date: &str, opts: &[(&str, &str)]) -> String {
 const LONG: [(&str, &str); 4] = [("weekday", "long"), ("day", "numeric"), ("month", "long"), ("year", "numeric")];
 
 impl Ctx {
-    fn t(self, k: &str) -> String {
+    pub(crate) fn t(self, k: &str) -> String {
         i18n::t(&self.lang.get(), k, &[])
     }
-    fn tv(self, k: &str, v: &[(&str, &str)]) -> String {
+    /// like `t`, for click handlers and timers, which must not follow the language
+    pub(crate) fn t_now(self, k: &str) -> String {
+        i18n::t(&self.lang.get_untracked(), k, &[])
+    }
+    pub(crate) fn tv(self, k: &str, v: &[(&str, &str)]) -> String {
         i18n::t(&self.lang.get(), k, v)
     }
-    fn tp(self, base: &str, n: u64) -> String {
+    pub(crate) fn tp(self, base: &str, n: u64) -> String {
         i18n::tp(&self.lang.get(), base, n, &[])
     }
-    fn fmt(self, date: &str, o: &[(&str, &str)]) -> String {
-        fmt(&self.lang.get(), date, o)
+    pub(crate) fn fmt(self, date: &str, o: &[(&str, &str)]) -> String {
+        date_text(&self.lang.get(), date, o)
     }
     /// "Today", "Tomorrow", "in 3 days", "2 days ago"
     fn rel(self, today: &str, date: &str) -> String {
@@ -99,21 +114,21 @@ impl Ctx {
             n => self.tp("rel.ago", n.unsigned_abs()),
         }
     }
-    fn open_date(self, date: &str) {
+    pub(crate) fn open_date(self, date: &str) {
         if let Some((y, m, _)) = parts(date) {
             self.month.set((y, m));
         }
         self.sel.set(date.to_string());
         self.page.set(Page::Calendar);
     }
-    fn change(self, f: impl FnOnce(&mut State)) {
+    pub(crate) fn change(self, f: impl FnOnce(&mut State)) {
         self.state.update(f);
     }
 }
 
 // ---------- small pieces ----------
 
-fn head(title: String, sub: String) -> impl IntoView {
+pub(crate) fn head(title: String, sub: String) -> impl IntoView {
     view! {
         <header class="view-head">
             <h1>{title}</h1>
@@ -133,7 +148,7 @@ fn stat(k: String, v: String, n: String) -> impl IntoView {
 }
 
 /// The kind of an item, or its group's name and colour when it has a group.
-fn pill(c: Ctx, kind: &str, group: &str) -> impl IntoView {
+pub(crate) fn pill(c: Ctx, kind: &str, group: &str) -> impl IntoView {
     let g = c.state.get().groups.into_iter().find(|g| g.id == group);
     match g {
         Some(g) => view! { <span class="pill" style=format!("--k:{}", g.color)>{g.name}</span> }.into_any(),
@@ -166,7 +181,7 @@ fn edit_btn(c: Ctx, id: String) -> impl IntoView {
 }
 
 /// "Delete" that asks once ("Delete? Yes / No") before it removes the item. `remove` does the removing.
-fn delete_ctl(c: Ctx, confirm: RwSignal<Option<String>>, id: String, name: String, remove: impl Fn() + Clone + Send + Sync + 'static) -> impl IntoView {
+pub(crate) fn delete_ctl(c: Ctx, confirm: RwSignal<Option<String>>, id: String, name: String, remove: impl Fn() + Clone + Send + Sync + 'static) -> impl IntoView {
     move || {
         let (id, remove, id2) = (id.clone(), remove.clone(), id.clone());
         if confirm.get().as_deref() == Some(id.as_str()) {
@@ -198,7 +213,7 @@ fn delete_item(c: Ctx, confirm: RwSignal<Option<String>>, id: String, is_task: b
     delete_ctl(c, confirm, id, name, move || c.change(|s| if is_task { s.delete_task(&target) } else { s.delete_event(&target) }))
 }
 
-fn text_input(label: String, value: RwSignal<String>, ty: &'static str, placeholder: String) -> impl IntoView {
+pub(crate) fn text_input(label: String, value: RwSignal<String>, ty: &'static str, placeholder: String) -> impl IntoView {
     view! {
         <label class="field">
             <span>{label}</span>
@@ -207,7 +222,7 @@ fn text_input(label: String, value: RwSignal<String>, ty: &'static str, placehol
     }
 }
 
-fn select_field(label: String, value: RwSignal<String>, options: Vec<(String, String)>) -> impl IntoView {
+pub(crate) fn select_field(label: String, value: RwSignal<String>, options: Vec<(String, String)>) -> impl IntoView {
     let opts = options
         .into_iter()
         .map(|(v, text)| {
@@ -241,6 +256,7 @@ fn form_card(
     let f = |v: &str| RwSignal::new(v.to_string());
     let (title, course, date, end, time, score, max, note, group) =
         (f(&init.title), f(&init.course), f(&init.date), f(&init.end_date), f(&init.time), f(&init.score), f(&init.max), f(&init.note), f(&init.group));
+    let weight = f(&init.weight);
     if !edit {
         // picking another day in the calendar fills the date in
         Effect::new(move |_| date.set(c.sel.get()));
@@ -258,10 +274,11 @@ fn form_card(
             max: max.get_untracked(),
             note: note.get_untracked(),
             group: group.get_untracked(),
+            weight: weight.get_untracked(),
         };
         match on_submit(n) {
             Ok(()) if !edit => {
-                for s in [title, end, time, score, max, note] {
+                for s in [title, end, time, score, max, note, weight] {
                     s.set(String::new());
                 }
                 err.set(None);
@@ -295,6 +312,7 @@ fn form_card(
                 {move || (kind.get() == "exam").then(|| view! {
                     {text_input(c.t("md.score"), score, "text", c.t("md.scorePh"))}
                     {text_input(c.t("md.outOf"), max, "text", "100".to_string())}
+                    {text_input(c.t("md.weight"), weight, "text", c.t("md.weightPh"))}
                 })}
                 {groups}
                 {move || text_input(c.t("md.note"), note, "text", String::new())}
@@ -326,6 +344,12 @@ fn edit_panel(c: Ctx) -> impl IntoView {
             (_, Some(t)) => NewItem::from_task(t),
             _ => return None,
         };
+        // the panel sits under the whole list: bring it to the screen once it is in the page
+        request_animation_frame(|| {
+            if let Some(f) = extras::element("edit-panel") {
+                f.scroll_into_view();
+            }
+        });
         Some(form_card(c, "md.edit", init, None, true, move |n| {
             let mut s = c.state.get_untracked();
             s.update_item(&id, &n)?;
@@ -354,7 +378,7 @@ pub fn overview(c: Ctx) -> impl IntoView {
         let week = pend.iter().filter(|t| t.due >= td && t.due <= week_end).count();
         let next = s.events.iter().filter(|e| e.kind == "exam" && e.date >= td).min_by(|a, b| a.date.cmp(&b.date));
         let graded = s.graded();
-        let avg = State::average(&graded);
+        let avg = s.overall();
         let none = c.t("ov.none");
 
         let samples = s.has_samples().then(|| {
@@ -436,6 +460,7 @@ pub fn overview(c: Ctx) -> impl IntoView {
             </header>
             {samples}
             {stats}
+            {extras::today_lessons(c)}
             <div class="two">
                 <section class="card">
                     <h2>{c.tp("ov.coming", p.range.into())}</h2>
@@ -481,6 +506,7 @@ pub fn link_tile(l: &model::Link) -> impl IntoView {
 pub fn todo(c: Ctx) -> impl IntoView {
     let filter = RwSignal::new(0u8); // 0 all, 1 pending, 2 done
     let confirm: RwSignal<Option<String>> = RwSignal::new(None);
+    let open: RwSignal<Option<String>> = RwSignal::new(None);
     let (title, course, due) = (RwSignal::new(String::new()), RwSignal::new(String::new()), RwSignal::new(today()));
     let err: RwSignal<Option<&'static str>> = RwSignal::new(None);
     let add = move |_| {
@@ -524,12 +550,13 @@ pub fn todo(c: Ctx) -> impl IntoView {
                 let when = if late { c.tp("due.overdue", diff_days(&td, &t.due) as u64) } else { c.rel(&td, &t.due) };
                 let course = if t.course.is_empty() { c.t("ov.noCourse") } else { t.course.clone() };
                 view! {
-                    <li class:done=t.done>
+                    <li class="stepped" class:done=t.done>
                         <div class="d">{bubble(c, t.id.clone(), t.title.clone(), t.done)}</div>
-                        <span class="t"><strong>{t.title.clone()}</strong><span class="course">{course}</span></span>
+                        <span class="t"><strong>{t.title.clone()}</strong><span class="course">{course}</span>{extras::steps_button(c, open, t.id.clone())}</span>
                         <span class=rel_class(&td, &t.due, t.done)>{when}</span>
                         {edit_btn(c, t.id.clone())}
                         {delete_item(c, confirm, t.id.clone(), true, t.title.clone())}
+                        {extras::steps(c, open, t.id.clone())}
                     </li>
                 }
             })
@@ -560,6 +587,7 @@ pub fn todo(c: Ctx) -> impl IntoView {
 
 pub fn calendar(c: Ctx) -> impl IntoView {
     let confirm: RwSignal<Option<String>> = RwSignal::new(None);
+    let open: RwSignal<Option<String>> = RwSignal::new(None);
     let grid = move || {
         let (s, (y, m), td, sel) = (c.state.get(), c.month.get(), today(), c.sel.get());
         let days = (0..7).map(|i| view! { <div class="wd">{c.fmt(&model::add_days("2024-01-01", i), &[("weekday", "short")])}</div> }).collect_view();
@@ -614,12 +642,14 @@ pub fn calendar(c: Ctx) -> impl IntoView {
                         c.tv("cal.to", &[("a", &c.fmt(&e.date, &short)), ("b", &c.fmt(&e.end_date, &short))])
                     });
                     let sub = [Some(sub), score, span].into_iter().flatten().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
+                    let stepped = it.is_task || it.kind == "project" || !s.subs_of(&it.id).is_empty();
                     view! {
-                        <li class:done=it.done>
+                        <li class="stepped" class:done=it.done>
                             <div class="d">{if it.is_task { bubble(c, it.id.clone(), it.title.clone(), it.done).into_any() } else { ().into_any() }}</div>
-                            <span class="t"><strong>{it.title.clone()}</strong><span class="course">{pill(c, &it.kind, &it.group)}" "{sub}</span></span>
+                            <span class="t"><strong>{it.title.clone()}</strong><span class="course">{pill(c, &it.kind, &it.group)}" "{sub}</span>{stepped.then(|| extras::steps_button(c, open, it.id.clone()))}</span>
                             {edit_btn(c, it.id.clone())}
                             {delete_item(c, confirm, it.id.clone(), it.is_task, it.title.clone())}
+                            {extras::steps(c, open, it.id.clone())}
                         </li>
                     }
                 })
@@ -740,7 +770,8 @@ pub fn grades(c: Ctx) -> impl IntoView {
         let (s, td) = (c.state.get(), today());
         let exams: Vec<_> = s.events.iter().filter(|e| e.kind == "exam").collect();
         let graded = s.graded();
-        let avg = State::average(&graded);
+        let avg = s.overall();
+        let pass = f64::from(c.prefs.with(|p| p.pass));
         let best = graded.iter().copied().fold(None::<&model::Event>, |b, e| match b {
             Some(x) if x.score.unwrap_or(0.0) / x.max >= e.score.unwrap_or(0.0) / e.max => Some(x),
             _ => Some(e),
@@ -757,6 +788,7 @@ pub fn grades(c: Ctx) -> impl IntoView {
                 {stat(c.t("gr.toAdd"), missing.to_string(), c.t("gr.pastNoScore"))}
             </div>
         };
+        let hint = (!exams.is_empty() && exams.iter().all(|e| e.weight.is_none())).then(|| view! { <p class="muted">{c.t("gr.weightHint")}</p> });
         if exams.is_empty() {
             return view! { {stats} <section class="card"><div class="empty">{c.t("gr.noExams")}</div></section> }.into_any();
         }
@@ -774,18 +806,23 @@ pub fn grades(c: Ctx) -> impl IntoView {
             .map(|name| {
                 let mut list: Vec<_> = exams.iter().filter(|e| (if e.course.is_empty() { &no_course } else { &e.course }) == &name).copied().collect();
                 list.sort_by(|a, b| b.date.cmp(&a.date));
-                let ca = State::average(&list.iter().copied().filter(|e| e.score.is_some() && e.max > 0.0).collect::<Vec<_>>());
-                let avg_text = ca.map_or(c.t("ov.noScores"), |a| format!("{a}%"));
+                let course = list.first().map(|e| e.course.clone()).unwrap_or_default();
+                let grade = s.course_grade(&course, pass);
+                let avg_text = grade.average.map_or(c.t("ov.noScores"), |a| format!("{a}%"));
+                let need = grade.need.map(|n| need_text(c, n, pass));
+                let unweighted = grade.weighted && list.iter().any(|e| e.weight.is_none());
                 let rows = list.into_iter().map(|e| grade_row(c, e, &td)).collect_view();
                 view! {
                     <section class="card">
                         <div class="panel-h"><h2>{name}</h2><span class="avg">{avg_text}</span></div>
+                        {need.map(|x| view! { <p class="note-bar">{x}</p> })}
+                        {unweighted.then(|| view! { <p class="muted">{c.t("gr.unweighted")}</p> })}
                         {rows}
                     </section>
                 }
             })
             .collect_view();
-        view! { {stats} {panels} }.into_any()
+        view! { {stats} {hint} {panels} }.into_any()
     };
     view! {
         {move || head(c.t("view.grades.title"), c.t("view.grades.sub"))}
@@ -795,7 +832,18 @@ pub fn grades(c: Ctx) -> impl IntoView {
     }
 }
 
+fn need_text(c: Ctx, need: Need, pass: f64) -> String {
+    let pass = pass.to_string();
+    match need {
+        Need::Score { score, left } => c.tv("gr.need", &[("pass", &pass), ("score", &score.to_string()), ("left", &left.to_string())]),
+        Need::Passed => c.tv("gr.passed", &[("pass", &pass)]),
+        Need::Failed => c.tv("gr.failed", &[("pass", &pass)]),
+        Need::OutOfReach { score } => c.tv("gr.unreachable", &[("pass", &pass), ("score", &score.to_string())]),
+    }
+}
+
 fn grade_row(c: Ctx, e: &model::Event, td: &str) -> impl IntoView {
+    let share = e.weight.map(|w| format!(" · {w}%")).unwrap_or_default();
     let has = e.score.is_some() && e.max > 0.0;
     let p = e.score.map_or(0.0, |s| model::pct(s, e.max));
     let when = if e.date.as_str() > td { c.rel(td, &e.date) } else { c.t("gr.taken") };
@@ -813,7 +861,7 @@ fn grade_row(c: Ctx, e: &model::Event, td: &str) -> impl IntoView {
     };
     view! {
         <div class="g-row">
-            <div class="t"><strong>{e.title.clone()}</strong><span class="course">{when}" · "{c.fmt(&e.date, &[("day", "numeric"), ("month", "short")])}</span></div>
+            <div class="t"><strong>{e.title.clone()}</strong><span class="course">{when}" · "{c.fmt(&e.date, &[("day", "numeric"), ("month", "short")])}{share}</span></div>
             <div class="bar" role="img" aria-label=aria><i style=format!("width:{}%", p.min(100.0))></i></div>
             <div class="score">{score_text}</div>
             <input class="score-in" inputmode="decimal" aria-label=c.t("md.score") placeholder=c.t("md.scorePh") prop:value=move || input.get() on:input=move |ev| input.set(event_target_value(&ev)) />

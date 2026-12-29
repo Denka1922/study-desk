@@ -1,6 +1,6 @@
 'use strict';
 // Study Desk for Windows: one window that shows app/index.html and nothing else.
-const { app, BrowserWindow, Menu, ipcMain, session, shell, systemPreferences } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, session, shell, systemPreferences, Notification, Tray, nativeImage } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { linkAction, resolveAppFile } = require('./security');
@@ -26,11 +26,15 @@ const { createStorage, dirSize } = require('./settings/storage');
 const { createMeters } = require('./settings/meters');
 const { createFiles } = require('./settings/files');
 const { registerSettingsIpc } = require('./settings/ipc');
+const { registerUpdateIpc } = require('./update');
+const { createReminders } = require('./reminders');
 
 let win = null;
 let aiService = null;
 let syncIpc = null;
 let voiceService = null;
+let reminders = null;
+let quitting = false;
 
 function appFile() {
   return resolveAppFile({ isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, baseDir: __dirname });
@@ -150,7 +154,19 @@ function createWindow() {
     if (linkAction(url, fileUrl) === 'external') openInBrowser(url);
     return { action: 'deny' };
   });
+  // With reminders on, closing the window hides it; "Quit" in the tray menu (or Cmd+Q) really leaves.
+  win.on('close', event => {
+    if (quitting || !reminders || !reminders.keepRunning()) return;
+    event.preventDefault();
+    win.hide();
+  });
   win.loadFile(file);
+}
+
+// The tray picture: Windows takes the .ico as it is, the Mac menu bar needs it small.
+function trayIcon() {
+  if (process.platform === 'win32') return path.join(__dirname, 'icon.ico');
+  return nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: 18, height: 18 });
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -162,7 +178,8 @@ if (!app.requestSingleInstanceLock()) {
     win.show();
     win.focus();
   });
-  app.on('before-quit', stopAi);
+  app.on('before-quit', () => { quitting = true; stopAi(); });
+  app.on('activate', () => { if (win && !win.isDestroyed()) win.show(); }); // Mac: clicking the Dock icon brings a hidden window back
   app.on('window-all-closed', () => { stopAi(); app.quit(); });
   app.whenReady().then(() => {
     // Everything is refused except the microphone (audio only) for the app's own page in the app's own window.
@@ -182,6 +199,14 @@ if (!app.requestSingleInstanceLock()) {
     startSync();
     try { startSettings(); } catch (e) { console.error('Settings could not start:', e && e.message); } // the planner must open even without Settings
     try { startVoice(); } catch (e) { console.error('The voice feature could not start:', e && e.message); } // the planner must open even without voice
+    try {
+      registerUpdateIpc({ ipcMain, appFileUrl: pathToFileURL(appFile()).href, platform: process.platform, arch: process.arch, openPath: p => shell.openPath(p), quit: () => app.quit() });
+    } catch (e) { console.error('Updates could not start:', e && e.message); }
+    try {
+      // Windows names the sender of a notification by this id (the installer's shortcut carries the same one).
+      if (process.platform === 'win32' && app.setAppUserModelId) app.setAppUserModelId('app.studydesk.planner');
+      reminders = createReminders({ ipcMain, appFileUrl: pathToFileURL(appFile()).href, Notification, Tray, Menu, icon: trayIcon, getWindow: () => win, quit: () => app.quit() });
+    } catch (e) { console.error('Reminders could not start:', e && e.message); }
     createWindow();
   });
 }

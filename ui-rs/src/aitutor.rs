@@ -521,10 +521,6 @@ pub fn lesson_text(l: &LessonData) -> String {
     format!("{}\nKey points: {}\nExample: {}", l.sections.iter().map(|s| format!("{}\n{}", s.heading, s.body)).collect::<Vec<_>>().join("\n\n"), l.key_points.join("; "), l.example)
 }
 
-fn head(t: Tutor, sub: impl Fn() -> String + Send + Sync + 'static) -> impl IntoView {
-    view! { <div class="view-head"><div><h1>{move || t.tr("nav.tutor")}</h1><p class="sub">{move || sub()}</p></div></div> }
-}
-
 fn status_line(t: Tutor, with_stop: bool) -> impl IntoView {
     view! {
         <Show when=move || t.busy.get()>
@@ -577,19 +573,21 @@ fn new_view(t: Tutor) -> impl IntoView {
     let langs: Vec<(String, String)> = i18n::languages().into_iter().map(|l| (l.name, l.native)).collect();
     let create = move || create_course(t);
     view! {
-        {head(t, move || t.tr("ait.newSub"))}
-        <div class="panel ai-panel">
+        <div class="read">
+            <header class="read-head">
+                <h1>{move || t.tr("nav.tutor")}</h1>
+                <p class="lead">{move || t.tr("ait.newSub")}</p>
+            </header>
             <form
-                class="panel-b ai-form"
+                class="ai-form"
                 novalidate
                 on:submit=move |e| {
                     e.prevent_default();
                     create();
                 }
             >
-                <h3>{move || t.tr("ait.newCourse")}</h3>
                 <fieldset class="ai-fs" prop:disabled=move || t.busy.get()>
-                    <label class="field">
+                    <label class="field ai-topic">
                         <span>{move || t.tr("ait.learn")}</span>
                         <textarea rows="3" maxlength="300" placeholder=move || t.tr("ait.topicPh") prop:value=move || t.topic.get() on:input=move |e| t.topic.set(event_target_value(&e))></textarea>
                     </label>
@@ -630,7 +628,7 @@ fn new_view(t: Tutor) -> impl IntoView {
                 </fieldset>
                 {status_line(t, false)}
                 <div class="actions">
-                    <button class="btn primary" type="submit" disabled=move || t.busy.get()>{move || if t.busy.get() { t.tr("ait.building") } else { t.tr("ait.build") }}</button>
+                    <button class="btn primary big" type="submit" disabled=move || t.busy.get()>{move || if t.busy.get() { t.tr("ait.building") } else { t.tr("ait.build") }}</button>
                     <Show when=move || t.busy.get()>
                         <button class="btn" type="button" on:click=move |_| t.cancel()>{move || t.tr("ait.stop")}</button>
                     </Show>
@@ -647,14 +645,13 @@ fn new_view(t: Tutor) -> impl IntoView {
                     </button>
                 </div>
             </form>
-        </div>
         {move || {
             let list = t.courses.get();
             (!list.is_empty())
                 .then(|| {
                     view! {
-                        <div class="panel ai-panel">
-                            <div class="panel-h"><h3>{move || t.tr("ait.yourCourses")}</h3></div>
+                        <section class="read-part">
+                            <h2>{move || t.tr("ait.yourCourses")}</h2>
                             <ul class="ai-courses">
                                 {list
                                     .into_iter()
@@ -690,10 +687,11 @@ fn new_view(t: Tutor) -> impl IntoView {
                                     })
                                     .collect_view()}
                             </ul>
-                        </div>
+                        </section>
                     }
                 })
         }}
+        </div>
     }
 }
 
@@ -777,12 +775,10 @@ fn course_view(t: Tutor, c: Course) -> impl IntoView {
     let has_attempt = attempt.is_some();
     let last_score = attempt.map(|a| (a.score, a.max));
     view! {
-        {head(t, { let topic = c.topic.clone(); move || topic.clone() })}
-        <div class="panel ai-panel">
-            <div class="panel-b ai-form">
-                <div class="ai-top">
+        <div class="read">
+                <div class="read-bar">
                     <button
-                        class="btn quiet small"
+                        class="ai-linkbtn"
                         type="button"
                         on:click=move |_| {
                             t.cancel();
@@ -794,15 +790,17 @@ fn course_view(t: Tutor, c: Course) -> impl IntoView {
                         {move || t.tr("ait.allCourses")}
                     </button>
                 </div>
-                <h3>{c.outline.title.clone()}</h3>
-                <p class="sub">{c.outline.summary.clone()}</p>
+                <header class="read-head">
+                    <h1>{c.outline.title.clone()}</h1>
+                    <p class="lead">{c.outline.summary.clone()}</p>
+                </header>
                 {bar(pct)}
                 <p class="sub">{move || t.trv("ait.progress", &[("done", &done.to_string()), ("n", &n.to_string())])}</p>
                 <Show when=move || !t.err.get().is_empty()><div class="err" role="alert">{move || t.err.get()}</div></Show>
                 {status_line(t, true)}
                 <ol class="ai-lessons">{rows}</ol>
                 <div class="actions">
-                    <button class="btn primary" type="button" disabled=move || !all_done || t.busy.get() on:click=move |_| open_exam(t)>
+                    <button class="btn primary big" type="button" disabled=move || !all_done || t.busy.get() on:click=move |_| open_exam(t)>
                         {move || if has_attempt { t.tr("ait.retakeExam") } else { t.tr("ait.finalExam") }}
                     </button>
                     {move || match last_score {
@@ -821,7 +819,6 @@ fn course_view(t: Tutor, c: Course) -> impl IntoView {
                         <button class="btn small" type="button" on:click=move |_| t.confirm_del.set(false)>{move || t.tr("ait.cancel")}</button>
                     </Show>
                 </div>
-            </div>
         </div>
     }
 }
@@ -996,22 +993,21 @@ fn lesson_view(t: Tutor, c: Course, i: usize) -> impl IntoView {
     let next = move || {
         t.quiz_done.get().then(|| {
             if i + 1 < n {
-                view! { <div class="actions"><button class="btn primary" type="button" on:click=move |_| open_lesson(t, i + 1)>{t.tr("ait.nextLesson")}</button></div> }.into_any()
+                view! { <div class="actions read-next"><button class="btn primary big" type="button" on:click=move |_| open_lesson(t, i + 1)>{t.tr("ait.nextLesson")}<span class="arr" aria-hidden="true">" →"</span></button></div> }.into_any()
             } else {
-                view! { <div class="actions"><button class="btn primary" type="button" on:click=move |_| open_exam(t)>{t.tr("ait.goExam")}</button></div> }.into_any()
+                view! { <div class="actions read-next"><button class="btn primary big" type="button" on:click=move |_| open_exam(t)>{t.tr("ait.goExam")}<span class="arr" aria-hidden="true">" →"</span></button></div> }.into_any()
             }
         })
     };
     let lesson_plain = lesson_text(&ls);
     let (topic, level, language) = (c.topic.clone(), c.level.clone(), c.language.clone());
     let heading = c.outline.title.clone();
+    let goal = c.outline.lessons[i].goal.clone();
     view! {
-        {head(t, move || heading.clone())}
-        <div class="panel ai-panel">
-            <div class="panel-b ai-form">
-                <div class="ai-top">
+        <article class="read">
+                <div class="read-bar">
                     <button
-                        class="btn quiet small"
+                        class="ai-linkbtn"
                         type="button"
                         on:click=move |_| {
                             t.cancel();
@@ -1020,12 +1016,19 @@ fn lesson_view(t: Tutor, c: Course, i: usize) -> impl IntoView {
                             t.screen.set(Screen::Course);
                         }
                     >
-                        {move || t.tr("ait.backCourse")}
+                        {format!("← {heading}")}
                     </button>
+                    <span class="read-pos">{move || t.trv("ait.pos", &[("i", &(i + 1).to_string()), ("n", &n.to_string())])}</span>
                     {crate::voice::tutor_button(t)}
                 </div>
-                <h3>{move || t.trv("ait.lessonTitle", &[("n", &(i + 1).to_string()), ("title", &lo)])}</h3>
-                {sections} {kp} {ex} {quiz_view} {next}
+                {bar((i + 1) * 100 / n)}
+                <header class="read-head">
+                    <h1>{lo}</h1>
+                    <p class="lead">{goal}</p>
+                </header>
+                {sections} {kp} {ex}
+                <div class="read-part">{quiz_view}</div>
+                {next}
                 <div class="ai-chat">
                     <h4>{move || t.tr("ait.askTutor")}</h4>
                     <div class="ai-msgs" aria-live="polite">
@@ -1058,8 +1061,7 @@ fn lesson_view(t: Tutor, c: Course, i: usize) -> impl IntoView {
                         <button class="btn primary" type="submit" disabled=move || t.busy.get()>{move || t.tr("ait.ask")}</button>
                     </form>
                 </div>
-            </div>
-        </div>
+        </article>
     }
 }
 
@@ -1150,17 +1152,19 @@ fn exam_view(t: Tutor, c: Course) -> impl IntoView {
     let cid = c.id.clone();
     let qs2 = qs.clone();
     view! {
-        {head(t, { let title = c.outline.title.clone(); move || t.trv("ait.examHead", &[("title", &title)]) })}
-        <div class="panel ai-panel">
+        <div class="read">
+            <div class="read-bar">
+                <button class="ai-linkbtn" type="button" on:click=move |_| { t.cancel(); t.err.set(String::new()); t.screen.set(Screen::Course); }>{move || t.tr("ait.backCourse")}</button>
+                <span class="read-pos">{move || t.trv("ait.qPos", &[("i", &(t.exam.get().map_or(0, |e| e.idx) + 1).to_string()), ("n", &n.to_string())])}</span>
+            </div>
+            <header class="read-head">
+                <h1>{ let title = c.outline.title.clone(); move || t.trv("ait.examHead", &[("title", &title)]) }</h1>
+            </header>
             <form
-                class="panel-b ai-form"
+                class="ai-form"
                 novalidate
                 on:submit=move |e| e.prevent_default()
             >
-                <div class="ai-top">
-                    <button class="btn quiet small" type="button" on:click=move |_| { t.cancel(); t.err.set(String::new()); t.screen.set(Screen::Course); }>{move || t.tr("ait.backCourse")}</button>
-                </div>
-                <p class="sub">{move || t.trv("ait.qPos", &[("i", &(t.exam.get().map_or(0, |e| e.idx) + 1).to_string()), ("n", &n.to_string())])}</p>
                 <div class="ai-dots">
                     {(0..n)
                         .map(|k| {
@@ -1300,13 +1304,14 @@ fn result_view(t: Tutor, c: Course) -> impl IntoView {
     };
     let (course_for_review, missed) = (c.clone(), run.wrong.iter().filter_map(|i| qs.get(*i).cloned()).collect::<Vec<_>>());
     view! {
-        {head(t, { let title = title.clone(); move || t.trv("ait.resultHead", &[("title", &title)]) })}
-        <div class="panel ai-panel">
-            <div class="panel-b ai-form">
-                <div class="ai-top">
-                    <button class="btn quiet small" type="button" on:click=move |_| { t.cancel(); t.err.set(String::new()); t.screen.set(Screen::Course); }>{move || t.tr("ait.backCourse")}</button>
+        <div class="read">
+                <div class="read-bar">
+                    <button class="ai-linkbtn" type="button" on:click=move |_| { t.cancel(); t.err.set(String::new()); t.screen.set(Screen::Course); }>{move || t.tr("ait.backCourse")}</button>
                 </div>
-                <h3>{move || t.trv("ait.score", &[("a", &run.score.to_string()), ("b", &run.max.to_string()), ("p", &pct.to_string())])}</h3>
+                <header class="read-head">
+                    <h1>{move || t.trv("ait.score", &[("a", &run.score.to_string()), ("b", &run.max.to_string()), ("p", &pct.to_string())])}</h1>
+                    <p class="lead">{ let title = title.clone(); move || t.trv("ait.resultHead", &[("title", &title)]) }</p>
+                </header>
                 <Show when=move || !t.err.get().is_empty()><div class="err" role="alert">{move || t.err.get()}</div></Show>
                 {status_line(t, true)}
                 <div class="actions">
@@ -1318,7 +1323,6 @@ fn result_view(t: Tutor, c: Course) -> impl IntoView {
                 </div>
                 {revision}
                 <ol class="ai-qs">{items}</ol>
-            </div>
         </div>
     }
 }
@@ -1329,7 +1333,7 @@ fn save_grade(t: Tutor, title: &str, topic: &str, run: &ExamRun) {
     }
     let name: String = t.trv("ait.gradeTitle", &[("title", title)]).chars().take(120).collect();
     t.state.update(|s| {
-        s.events.push(Event { id: new_id(), kind: "exam".into(), title: name, course: topic.chars().take(60).collect(), date: today(), end_date: String::new(), time: String::new(), score: Some(run.score as f64), max: run.max as f64, note: t.tr("ait.gradeNote"), group: None, sample: false });
+        s.events.push(Event { id: new_id(), kind: "exam".into(), title: name, course: topic.chars().take(60).collect(), date: today(), end_date: String::new(), time: String::new(), score: Some(run.score as f64), max: run.max as f64, note: t.tr("ait.gradeNote"), group: None, sample: false, weight: None, subs: vec![] });
     });
     t.exam.update(|e| if let Some(e) = e { e.saved = true });
 }

@@ -22,9 +22,13 @@
     },
     "files": [
       "main.js",
+      "reminders.js",
+      "icon.png",
+      "icon.ico",
       "permissions.js",
       "preload.js",
       "security.js",
+      "update.js",
       "settings/**/*",
       "ai/**/*",
       "!ai/tools/**",

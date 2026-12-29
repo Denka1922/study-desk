@@ -8,7 +8,7 @@ const { pathToFileURL } = require('node:url');
 const MAIN = path.resolve(__dirname, '../../desktop/main.js');
 
 function makeFake({ lock = true, isPackaged = false, template = null, mic = null } = {}) {
-  const log = { windows: [], openExternal: [], menu: 'unset', quit: 0, appHandlers: {}, reqPerm: null, checkPerm: null, order: [], ipcChannels: [], serviceCreated: 0, shutdown: 0, serviceDeps: null, micAsked: [] };
+  const log = { windows: [], openExternal: [], menu: 'unset', quit: 0, appHandlers: {}, reqPerm: null, checkPerm: null, order: [], ipc: {}, ipcChannels: [], serviceCreated: 0, shutdown: 0, serviceDeps: null, micAsked: [] };
   class BrowserWindow {
     constructor(opts) {
       this.opts = opts; this.handlers = {}; this.loaded = null; this.calls = [];
@@ -25,8 +25,11 @@ function makeFake({ lock = true, isPackaged = false, template = null, mic = null
     restore() { this.calls.push('restore'); }
     show() { this.calls.push('show'); }
     focus() { this.calls.push('focus'); }
-    on() {}
+    on(ev, fn) { this.handlers['window:' + ev] = fn; }
+    hide() { this.hidden = true; this.calls.push('hide'); }
+    isVisible() { return !this.hidden; }
   }
+  class Tray { setToolTip() {} on() {} setContextMenu() {} destroy() {} }
   const electron = {
     app: {
       isPackaged,
@@ -39,8 +42,11 @@ function makeFake({ lock = true, isPackaged = false, template = null, mic = null
       getVersion: () => '9.9.9',
       getAppMetrics: () => [],
     },
-    ipcMain: { handle: ch => { log.ipcChannels.push(ch); log.order.push('ipc'); } },
+    ipcMain: { handle: (ch, fn) => { log.ipc[ch] = fn; log.ipcChannels.push(ch); log.order.push('ipc'); } },
     BrowserWindow,
+    Tray,
+    Notification: class { static isSupported() { return false; } },
+    nativeImage: { createFromPath: () => ({ resize: () => ({}) }) },
     Menu: { setApplicationMenu: m => { log.menu = m; }, buildFromTemplate: t => { log.template = t; return { built: true }; } },
     shell: { openExternal: u => { log.openExternal.push(u); return Promise.resolve(); }, openPath: p => { log.openPath = (log.openPath || []).concat(p); return Promise.resolve(''); } },
     systemPreferences: mic ? { askForMediaAccess: async kind => { log.micAsked.push(kind); return mic === 'yes'; } } : undefined,
@@ -177,12 +183,27 @@ test('the AI service is created once, its IPC is registered before the page load
   const { SYNC_CHANNELS } = require('../../desktop/sync/ipc');
   const { VOICE_CHANNELS } = require('../../desktop/voice/ipc');
   const { SETTINGS_CHANNELS } = require('../../desktop/settings/ipc');
-  assert.deepStrictEqual([...log.ipcChannels].sort(), [...AI_CHANNELS, ...SYNC_CHANNELS, ...VOICE_CHANNELS, ...SETTINGS_CHANNELS].sort());
+  const { UPDATE_CHANNELS } = require('../../desktop/update');
+  const { REMINDER_CHANNELS } = require('../../desktop/reminders');
+  assert.deepStrictEqual([...log.ipcChannels].sort(), [...AI_CHANNELS, ...SYNC_CHANNELS, ...VOICE_CHANNELS, ...SETTINGS_CHANNELS, ...UPDATE_CHANNELS, ...REMINDER_CHANNELS].sort());
   assert.ok(log.order.indexOf('ipc') < log.order.indexOf('loadFile'), 'IPC first, then the page');
   assert.strictEqual(log.serviceDeps.dataDir, path.join(path.sep, 'fake-user-data', 'userData', 'ai'));
   assert.ok(typeof log.serviceDeps.hardwareReader === 'function' && log.serviceDeps.catalog && log.serviceDeps.engine && log.serviceDeps.runCli && log.serviceDeps.chatLocal && log.serviceDeps.download && log.serviceDeps.engineInstaller && log.serviceDeps.detectTools);
   log.appHandlers['before-quit'](); assert.strictEqual(log.shutdown, 1);
   log.appHandlers['window-all-closed'](); assert.strictEqual(log.shutdown, 2, 'calling shutdown twice is harmless');
+});
+
+test('closing the window hides it while reminders are on, and Quit still closes it', async () => {
+  const log = await loadMain();
+  const w = log.windows[0];
+  const close = () => { let kept = false; w.handlers['window:close']({ preventDefault: () => { kept = true; } }); return kept; };
+  assert.strictEqual(close(), false, 'reminders off: closes as before');
+  const appFile = pathToFileURL(w.loaded).href;
+  await log.ipc['study-desk:reminders:set']({ senderFrame: { url: appFile } }, { on: true });
+  assert.strictEqual(close(), true);
+  assert.deepStrictEqual(w.calls, ['hide']);
+  log.appHandlers['before-quit']();
+  assert.strictEqual(close(), false);
 });
 
 test('download progress is sent to the page window', async () => {

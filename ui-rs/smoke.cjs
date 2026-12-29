@@ -51,7 +51,7 @@ async function until(page, fn, arg) {
   // 1. a first visit with nothing saved: opens, empty, and writes nothing by itself
   await page.goto(BASE);
   await page.locator('.side').waitFor({ timeout: 20000 });
-  check('opens and shows the side menu', await page.locator('.nav-btn').count() === 7);
+  check('opens and shows the side menu', await page.locator('.nav-btn').count() === 10);
   check('opening the page writes no planner document', (await saved()) === null);
   check('English by default for an English browser', (await page.evaluate(() => document.documentElement.lang)) === 'en');
 
@@ -178,7 +178,7 @@ async function until(page, fn, arg) {
   // 7. Settings, the theme button and persistence after a reload
   await go('Settings');
   await page.getByRole('button', { name: 'Notifications', exact: true }).click();
-  check('Notifications tab says reminders need the phone app', await page.getByText('Reminders work in the Study Desk phone app', { exact: false }).count() > 0);
+  check('Notifications tab says reminders need the phone app', await page.getByText('Reminders work in the Study Desk phone and computer apps', { exact: false }).count() > 0);
   await page.getByRole('button', { name: 'Performance', exact: true }).click();
   check('Performance tab opens', await page.getByRole('heading', { name: 'Performance', exact: true }).count() > 0);
   await page.getByRole('button', { name: 'General', exact: true }).click();
@@ -296,7 +296,7 @@ async function until(page, fn, arg) {
   await pph.locator('.side').waitFor({ timeout: 20000 });
   await pph.getByRole('button', { name: 'Settings', exact: true }).first().click();
   await pph.getByRole('button', { name: 'Notifications', exact: true }).click();
-  check('the phone shows the reminder controls, not the note', await pph.getByRole('switch', { name: 'Remind me about upcoming items' }).count() === 1 && await pph.getByText('Reminders work in the Study Desk phone app').count() === 0);
+  check('the phone shows the reminder controls, not the note', await pph.getByRole('switch', { name: 'Remind me about upcoming items' }).count() === 1 && await pph.getByText('Reminders work in the Study Desk phone and computer apps').count() === 0);
   check('nothing is scheduled while reminders are off', (await pph.evaluate(() => window.__scheduled.length)) === 0);
   await pph.getByRole('switch', { name: 'Remind me about upcoming items' }).check();
   await until(pph, () => window.__scheduled.length > 0);
@@ -506,6 +506,8 @@ async function until(page, fn, arg) {
     await ai.locator('select').nth(1).selectOption('3');
     await ai.getByRole('button', { name: 'Build my course', exact: true }).click();
     await ai.getByText('Fractions made easy').first().waitFor({ timeout: 20000 });
+    const aiShot = async name => { if (SHOTS) await ai.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); };
+    await aiShot('tutor-course');
     check('a course is built and shown', await ai.getByText('Parts of a whole').count() > 0);
     check('only the first lesson is open', await ai.locator('.ai-lesson-row button').nth(1).isDisabled());
     check('the exam waits for every quiz', await ai.getByRole('button', { name: 'Final exam', exact: true }).isDisabled());
@@ -537,6 +539,12 @@ async function until(page, fn, arg) {
         check('a voice pack can be downloaded from the card', (await ai.evaluate(() => window.__installed)).includes('p2'));
         await card.getByRole('button', { name: 'Close the voice tutor' }).click();
         check('the voice card closes', await card.count() === 0);
+        check('a lesson shows where you are', await ai.locator('.read-pos').innerText() === 'Lesson 1 of 3');
+        await aiShot('tutor-lesson');
+        await ai.setViewportSize({ width: 390, height: 844 });
+        check('a lesson fits a phone without sideways scrolling', await ai.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+        await aiShot('tutor-lesson-phone');
+        await ai.setViewportSize({ width: 1280, height: 900 });
       }
       // the right option is "two"; the program moves it to another letter on purpose
       for (let j = 0; j < 4; j++) await ai.locator('.ai-q').nth(j).locator('.ai-opt', { hasText: 'two' }).locator('input').check();
@@ -546,16 +554,21 @@ async function until(page, fn, arg) {
     }
     await ai.locator('.ai-dot').first().waitFor({ timeout: 20000 });
     check('the exam shows its questions', await ai.locator('.ai-dot').count() === 6);
+    await aiShot('tutor-exam');
     await ai.locator('.ai-dot').nth(5).click();   // "Finish exam" is on the last question only
     await ai.getByRole('button', { name: 'Finish exam', exact: true }).click();
     check('finishing with unanswered questions is refused', (await ai.getByText('Unanswered:', { exact: false }).count()) > 0);
     for (let j = 0; j < 6; j++) { await ai.locator('.ai-dot').nth(j).click(); await ai.locator('.ai-opt', { hasText: 'two' }).locator('input').check(); }
     await ai.getByRole('button', { name: 'Finish exam', exact: true }).click();
     await ai.getByRole('button', { name: 'Save to Grades', exact: true }).waitFor({ timeout: 10000 });
+    await aiShot('tutor-result');
     check('the exam result shows a score', await ai.getByText('100', { exact: false }).count() > 0);
     await ai.getByRole('button', { name: 'Save to Grades', exact: true }).click();
     check('the result is saved as a graded exam', ((await ai.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), KEY)) || { events: [] }).events.some(e => /AI course/.test(e.title) && e.score === 6));
     await ai.getByRole('button', { name: '← Course', exact: true }).click();
+    await ai.getByRole('button', { name: '← All courses', exact: true }).click();
+    await aiShot('tutor-home');
+    await ai.locator('.ai-course-card').first().click();
     await ai.getByRole('button', { name: 'Delete course', exact: true }).click();
     await ai.getByRole('button', { name: 'Yes, delete', exact: true }).click();
     await ai.getByLabel('What do you want to learn?').waitFor();
@@ -566,19 +579,273 @@ async function until(page, fn, arg) {
 
   // 14. the "new version" notice (only inside the program) and the AI lesson language setting
   {
+    const release = JSON.stringify({ tag_name: 'v9.9.9', assets: [
+      { name: 'Study-Desk-Setup-9.9.9.exe', browser_download_url: 'https://x.invalid/setup.exe', digest: 'sha256:' + 'a'.repeat(64), size: 7 },
+      { name: 'v9.9.9.apk', browser_download_url: 'https://x.invalid/app.apk', digest: 'sha256:' + 'b'.repeat(64), size: 8 },
+    ] });
     const upCtx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 } });
-    await upCtx.addInitScript(() => { window.studyDesk = { updates: { version: 1, check: () => Promise.resolve({ available: true, current: '1.3.0', latest: '9.9.9', url: 'https://example.invalid/r' }) } }; });
+    await upCtx.addInitScript(body => {
+      window.installs = [];
+      window.studyDesk = { updates: { version: 1,
+        latest: () => Promise.resolve({ body, platform: 'win32', arch: 'x64' }),
+        install: a => { window.installs.push(a); return window.installs.length === 1 ? Promise.reject({ message: 'The update did not work.' }) : Promise.resolve(true); },
+      } };
+    }, release);
     const up = await upCtx.newPage();
     await up.goto(BASE);
     await up.getByRole('dialog').getByText('9.9.9', { exact: false }).first().waitFor({ timeout: 10000 });
     check('a newer version is announced', true);
-    await up.getByRole('button', { name: 'Stay on 1.3.0', exact: true }).click();
-    check('"Stay" closes the notice and remembers that version', (await up.getByRole('dialog').count()) === 0 && (await up.evaluate(() => localStorage.getItem('sd-update-skip'))) === '9.9.9');
+    await up.getByRole('button', { name: 'Update', exact: true }).click();
+    await up.getByRole('alert').waitFor();
+    check('a failed update says so and links the release page', (await up.getByRole('link', { name: 'Download it from the release page' }).count()) === 1);
+    await up.getByRole('button', { name: 'Update', exact: true }).click();
+    await up.getByRole('alert').waitFor({ state: 'detached' });
+    check('"Update" hands the installer of this system to the program', JSON.stringify(await up.evaluate(() => window.installs[1])) === JSON.stringify({ sha256: 'a'.repeat(64), size: 7, url: 'https://x.invalid/setup.exe' }));
+    await up.getByRole('button', { name: 'Later', exact: true }).click();
+    check('"Later" closes the notice and remembers when', (await up.getByRole('dialog').count()) === 0 && Number(await up.evaluate(() => localStorage.getItem('sd-update-later'))) > 0);
+    await up.reload();
+    await up.waitForTimeout(3500);
+    check('it stays away for the rest of the day', (await up.getByRole('dialog').count()) === 0);
+    await up.evaluate(() => localStorage.setItem('sd-update-later', String(Date.now() - 86400001)));
+    await up.reload();
+    await up.getByRole('dialog').waitFor({ timeout: 10000 });
+    check('a day later it is back', true);
+    await up.getByRole('button', { name: 'Later', exact: true }).click();
+
+    const phCtx = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
+    await phCtx.addInitScript(body => {
+      window.installs = [];
+      window.Capacitor = { isNativePlatform: () => true, Plugins: {
+        CapacitorHttp: { request: () => Promise.resolve({ status: 200, data: JSON.parse(body) }) },
+        AppUpdate: { install: a => { window.installs.push(a); return Promise.reject({ message: 'allow' }); } },
+      } };
+    }, release);
+    const ph = await phCtx.newPage();
+    await ph.goto(BASE);
+    await ph.getByRole('dialog').waitFor({ timeout: 10000 });
+    await ph.getByRole('button', { name: 'Update', exact: true }).click();
+    await ph.getByRole('alert').waitFor();
+    check('phone: the APK is handed to the app, which asks for permission first', (await ph.evaluate(() => window.installs[0].url)) === 'https://x.invalid/app.apk' && /install apps/.test(await ph.getByRole('alert').textContent()));
+    if (SHOTS) await ph.screenshot({ path: `${SHOTS}/update-phone.png` });
+    await phCtx.close();
+
     await up.getByRole('button', { name: 'Settings', exact: true }).click();
     await up.getByRole('button', { name: 'General', exact: true }).or(up.getByRole('tab', { name: 'General', exact: true })).first().click();
     await up.getByLabel('Write AI lessons in this language').check();
     check('the lesson language choice is saved', (await up.evaluate(() => JSON.parse(localStorage.getItem('study-desk-lang-v1') || '{}').tutor)) === true);
     await upCtx.close();
+  }
+
+  // 20. steps under a task, weighted grades, timetable, focus timer, search, backup
+  {
+    const nCtx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+    const n = await nCtx.newPage();
+    const probs = [];
+    n.on('pageerror', e => probs.push('pageerror: ' + e.message));
+    n.on('console', m => { if (m.type() === 'error') probs.push('console: ' + m.text()); });
+    const doc = () => n.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), KEY);
+    const press = name => n.getByRole('button', { name, exact: true }).first().click();
+    const see = async name => { if (SHOTS) await n.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); };
+    await n.goto(BASE);
+    await n.locator('.side').waitFor();
+    await n.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [KEY, { ...SEED, events: [...SEED.events,
+      { id: 'w1', type: 'exam', title: 'Algebra midterm', course: 'Algebra', date: plus(-9), score: 40, max: 100, weight: 40 },
+      { id: 'w2', type: 'exam', title: 'Algebra final', course: 'Algebra', date: plus(9), score: null, max: 100, weight: 60 }] }]);
+    await n.reload();
+    await n.locator('.side').waitFor();
+
+    await press('To-Do');
+    await press('Add steps');
+    await n.locator('#sub-add').fill('Draw the graphs');
+    await n.locator('#sub-add').press('Enter');
+    await n.locator('.sub-row').first().waitFor();
+    await n.waitForTimeout(150);
+    check('the cursor stays in the step box', await n.evaluate(() => document.activeElement && document.activeElement.id === 'sub-add'));
+    await n.locator('#sub-add').fill('Write the result');
+    await n.locator('#sub-add').press('Enter');
+    await n.locator('.sub-row input[type=checkbox]').first().check();
+    check('steps are saved and counted', (await doc()).tasks[0].subs.length === 2 && await n.getByRole('button', { name: 'Steps 1/2', exact: true }).count() === 1, await n.locator('.steps-btn').first().innerText());
+    await see('steps');
+
+    await press('Grades');
+    check('the grade needed on the final is worked out', await n.getByText('To reach 50, you need an average of 56.7', { exact: false }).count() === 1, (await n.locator('.note-bar').allInnerTexts()).join(' | '));
+    await see('grades');
+
+    await press('Timetable');
+    await n.getByLabel('Course', { exact: true }).fill('Algebra');
+    await n.getByLabel('Starts', { exact: true }).fill('09:00');
+    await n.getByLabel('Ends', { exact: true }).fill('10:30');
+    await n.getByLabel('Room', { exact: true }).fill('B1');
+    await n.locator('#class-form button[type=submit]').click();
+    await n.locator('.card.day').first().waitFor();
+    check('a lesson is saved and listed under its day', (await doc()).classes.length === 1 && await n.locator('.card.day.today').getByText('B1').count() === 1);
+    await see('timetable');
+    await press('Overview');
+    check('today\'s lessons are on the Overview', await n.getByRole('heading', { name: 'Today\'s lessons' }).count() === 1);
+    await see('overview-new');
+
+    await press('Focus');
+    await n.getByLabel('Course', { exact: true }).fill('Algebra');
+    await press('Start');
+    // the screen refreshes twice a second, so wait for the first change instead of a fixed time
+    await until(n, () => /^24:5\d$/.test(document.querySelector('.clock').innerText)).catch(() => {});
+    check('the timer counts down', /^24:5\d$/.test(await n.locator('.clock').innerText()), await n.locator('.clock').innerText());
+    await see('focus');
+    await press('Pause');
+    // a block that ends while the app is closed is still counted when it opens again
+    await n.evaluate(() => localStorage.setItem('sd-focus-v1', JSON.stringify({ ends: Date.now() + 700, left: 0, rest: false, minutes: 25, course: 'Algebra' })));
+    await n.reload();
+    await n.locator('.side').waitFor();
+    await n.waitForTimeout(1800);
+    check('a finished block is recorded once', ((await doc()).sessions || []).length === 1 && (await doc()).sessions[0].minutes === 25, JSON.stringify((await doc()).sessions));
+    await press('Focus');
+    check('the break is offered after work', await n.getByRole('button', { name: 'Start break', exact: true }).count() === 1);
+    check('the week shows the minutes', await n.locator('.focus-row').count() === 1);
+
+    await press('Search');
+    await n.locator('.search-in').fill('algebra');
+    check('search finds exams and lessons', await n.locator('.agenda li').count() >= 3, String(await n.locator('.agenda li').count()));
+    await see('search');
+    await n.locator('.search-in').fill('zzzz');
+    check('search says when nothing matches', await n.locator('.agenda li').count() === 0);
+
+    await press('Settings');
+    await press('General');
+    const [dl] = await Promise.all([n.waitForEvent('download'), press('Save a backup')]);
+    const file = fs.readFileSync(await dl.path(), 'utf8');
+    const back = JSON.parse(file);
+    check('the backup holds the planner and no AI key', back.app === 'study-desk' && back.planner.classes.length === 1 && !/api.?key|sd-ai-key/i.test(file), dl.suggestedFilename());
+    await n.evaluate(k => localStorage.removeItem(k), KEY);
+    await n.reload();
+    await n.locator('.side').waitFor();
+    await press('Settings');
+    await press('General');
+    await n.locator('.file-pick input').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"nope":1}') });
+    await n.getByText('not a Study Desk backup', { exact: false }).waitFor({ timeout: 5000 });
+    check('a file that is not a backup is refused', (await doc()) === null);
+    await n.locator('.file-pick input').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(file) });
+    await n.getByRole('alertdialog').waitFor();
+    check('restoring asks first', (await doc()) === null);
+    await see('backup');
+    await n.getByRole('alertdialog').getByRole('button', { name: 'Replace', exact: true }).click();
+    await until(n, k => !!localStorage.getItem(k), KEY);
+    check('the backup comes back', (await doc()).classes.length === 1 && (await doc()).sessions.length === 1);
+
+    await n.setViewportSize({ width: 390, height: 844 });
+    for (const [name, shotName] of [['Timetable', 'timetable-phone'], ['Focus', 'focus-phone'], ['Search', 'search-phone'], ['To-Do', 'todo-phone'], ['Grades', 'grades-phone']]) {
+      await press(name);
+      check(`${name} fits a phone without sideways scrolling`, await n.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+      await see(shotName);
+    }
+    await press('Overview');
+    await n.locator('.theme-btn').click();
+    await n.locator('.theme-btn').click();
+    await see('overview-phone-dark');
+    await press('Focus');
+    await see('focus-phone-dark');
+    await n.setViewportSize({ width: 1280, height: 900 });
+    await press('Timetable');
+    await see('timetable-dark');
+    check('the new screens have no console errors', probs.length === 0, probs.join(' | '));
+    await nCtx.close();
+  }
+
+  // 21. a narrow phone with a long list: Edit must bring its form to the screen, Delete's question must fit
+  {
+    const tCtx = await browser.newContext({ locale: 'en-US', viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true });
+    const t = await tCtx.newPage();
+    await t.goto(BASE);
+    await t.locator('.side').waitFor();
+    await t.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [KEY, { ...SEED,
+      tasks: Array.from({ length: 29 }, (_, i) => ({ id: 't' + i, title: 'Read chapter ' + i, course: 'Physics', due: plus(1), done: false, note: '' })),
+      classes: [{ id: 'c1', day: today.getDay(), start: '09:00', end: '10:30', course: 'Mathematics for engineers', room: 'B1', teacher: 'A very long teacher name' }] }]);
+    await t.reload();
+    await t.locator('.side').waitFor();
+    const press = name => t.getByRole('button', { name, exact: true }).first().click();
+    // the whole box is inside the screen's width
+    const fits = sel => t.evaluate(s => [...document.querySelectorAll(s)].every(e => e.getBoundingClientRect().right <= document.documentElement.clientWidth + 1), sel);
+
+    await press('To-Do');
+    await t.locator('main .agenda li').first().getByRole('button', { name: 'Edit', exact: true }).click();
+    const shown = () => t.evaluate(() => { const r = document.getElementById('edit-panel').getBoundingClientRect(); return r.top >= -1 && r.top < window.innerHeight / 2; });
+    await until(t, () => !!document.getElementById('edit-panel'));
+    await t.waitForTimeout(700);
+    check('phone: Edit brings the form to the screen', await shown());
+    await t.locator('#edit-panel').getByRole('button', { name: 'Cancel', exact: true }).click();
+    // a second Edit, on another row, scrolls again
+    await t.locator('main .agenda li').nth(1).getByRole('button', { name: 'Edit', exact: true }).click();
+    await t.waitForTimeout(700);
+    check('phone: Edit works a second time', await shown());
+
+    await press('Timetable');
+    await t.getByRole('button', { name: /^Delete/ }).first().click();
+    await t.locator('.ask').waitFor();
+    check('phone: the delete question fits the screen', await fits('.ask button') && await t.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    const w = await t.locator('.agenda .t').first().evaluate(e => e.getBoundingClientRect().width);
+    check('phone: the title stays readable beside the delete question', w >= 80, String(w));
+    if (SHOTS) await t.screenshot({ path: `${SHOTS}/delete-phone.png` });
+    await tCtx.close();
+  }
+
+  // 22. the phone app blocks social media and AI apps during focus work time
+  {
+    const bCtx = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 } });
+    await bCtx.addInitScript(() => {
+      window.blockCalls = [];
+      window.granted = { usage: false, overlay: false };
+      const note = (name, arg) => { window.blockCalls.push({ name, arg }); return Promise.resolve({}); };
+      window.Capacitor = { isNativePlatform: () => true, Plugins: {
+        CapacitorHttp: { request: () => Promise.reject(new Error('offline')) },
+        LocalNotifications: {
+          schedule: () => Promise.resolve({}), cancel: () => Promise.resolve({}),
+          checkPermissions: () => Promise.resolve({ display: 'granted' }), requestPermissions: () => Promise.resolve({ display: 'granted' }),
+        },
+        FocusBlock: {
+          status: () => Promise.resolve({ ...window.granted }),
+          allow: a => note('allow', a), start: a => note('start', a), stop: () => note('stop'),
+        },
+      } };
+    });
+    const b = await bCtx.newPage();
+    await b.goto(BASE);
+    await b.locator('.side').waitFor();
+    const press = name => b.getByRole('button', { name, exact: true }).first().click();
+    const last = () => b.evaluate(() => window.blockCalls.filter(c => c.name !== 'allow').pop());
+    await press('Focus');
+    const ready = () => b.getByText('Ready. Blocking starts with the focus timer.').count();
+    await b.getByRole('button', { name: 'Allow usage access', exact: true }).waitFor();
+    check('block: not ready before the permissions, and Backup keeps its own words', await ready() === 0 && await b.getByText('Allow restricted settings', { exact: false }).count() === 1);
+    await b.getByRole('button', { name: 'Allow usage access', exact: true }).click();
+    await press('Allow display over other apps');
+    check('block: both permissions can be asked for', (await b.evaluate(() => window.blockCalls.filter(c => c.name === 'allow').map(c => c.arg.what).join())) === 'usage,overlay');
+    if (SHOTS) await b.screenshot({ path: `${SHOTS}/block-ask.png`, fullPage: true });
+    await b.evaluate(() => { window.granted = { usage: true, overlay: true }; });
+    await b.getByText('Ready. Blocking starts with the focus timer.').waitFor({ timeout: 5000 });
+    check('block: the card says when all is ready', await ready() === 1 && await b.getByRole('button', { name: 'Allow usage access', exact: true }).count() === 0 && await b.getByRole('heading', { name: 'App blocking', exact: true }).count() === 1);
+    await press('Start');
+    await until(b, () => window.blockCalls.some(c => c.name === 'start'));
+    const order = (await last()).arg;
+    const minutes = (order.until - Date.now()) / 60000;
+    check('block: Start blocks social and AI apps until the work time ends', minutes > 24 && minutes <= 25 && order.apps.includes('com.zhiliaoapp.musically') && order.apps.includes('com.openai.chatgpt') && !order.apps.includes('com.android.chrome') && order.title === 'You are in focus mode', `${minutes} ${order.apps.length}`);
+    await press('Pause');
+    await until(b, () => window.blockCalls.at(-1).name === 'stop');
+    check('block: Pause lifts it', true);
+    await press('Continue');
+    await until(b, () => window.blockCalls.at(-1).name === 'start');
+    await press('Reset');
+    await until(b, () => window.blockCalls.at(-1).name === 'stop');
+    check('block: Continue blocks again and Reset lifts it', true);
+    if (SHOTS) await b.screenshot({ path: `${SHOTS}/block-ready.png`, fullPage: true });
+    await press('Settings');
+    await b.getByRole('button', { name: 'Notifications', exact: true }).waitFor();
+    check('phone: Settings has no Performance tab', await b.getByRole('button', { name: 'Performance', exact: true }).count() === 0);
+    await press('Notifications');
+    await b.getByText('Reminders work without internet.', { exact: false }).waitFor();
+    check('phone: the reminder note says nothing about the computer tray', await b.getByText('tray', { exact: false }).count() === 0);
+    await press('General');
+    await b.getByRole('heading', { name: 'Language', exact: true }).waitFor();
+    check('phone: no computer-only Storage or files cards', await b.getByRole('heading', { name: 'Storage', exact: true }).count() === 0 && await b.getByRole('heading', { name: 'Study Desk files', exact: true }).count() === 0);
+    await bCtx.close();
   }
 
   check('no console errors or crashes', problems.length === 0, problems.join(' | '));

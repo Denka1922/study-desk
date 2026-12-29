@@ -9,6 +9,38 @@ use std::collections::HashSet;
 
 pub const STORE_KEY: &str = "study-desk-v1";
 const GROUP_MAX: usize = 40;
+pub const SUB_MAX: usize = 30;
+pub const CLASS_MAX: usize = 100;
+pub const SESSION_MAX: usize = 1000;
+
+/// One step of a task or a project.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Sub {
+    pub t: String,
+    pub done: bool,
+}
+
+/// A lesson of the weekly timetable. `day` is 0 for Monday.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Class {
+    pub id: String,
+    pub course: String,
+    pub day: u8,
+    pub start: String,
+    pub end: String,
+    pub room: String,
+    pub teacher: String,
+}
+
+/// Time spent with the focus timer.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Session {
+    pub id: String,
+    pub date: String,
+    pub course: String,
+    pub minutes: u32,
+}
+
 pub const KINDS: [&str; 4] = ["exam", "assignment", "project", "other"];
 
 // ---------- dates ----------
@@ -112,6 +144,11 @@ pub struct Event {
     pub group: Option<String>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub sample: bool,
+    /// the share of the course grade in percent (exams only)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f64>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub subs: Vec<Sub>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -124,6 +161,8 @@ pub struct Task {
     pub note: String,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub sample: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub subs: Vec<Sub>,
 }
 
 /// Shortcuts are not edited here yet, but they are kept so saving never loses them.
@@ -150,11 +189,15 @@ pub struct State {
     pub tasks: Vec<Task>,
     pub links: Vec<Link>,
     pub groups: Vec<Group>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub classes: Vec<Class>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub sessions: Vec<Session>,
 }
 
 impl Default for State {
     fn default() -> Self {
-        State { v: 1, events: vec![], tasks: vec![], links: vec![], groups: vec![] }
+        State { v: 1, events: vec![], tasks: vec![], links: vec![], groups: vec![], classes: vec![], sessions: vec![] }
     }
 }
 
@@ -258,6 +301,8 @@ pub fn normalize(raw: Option<&Value>, new_id: &mut dyn FnMut() -> String) -> Sta
             note: text(e.get("note"), 500),
             group: e.get("group").and_then(Value::as_str).filter(|g| known.contains(*g)).map(str::to_string),
             sample: e.get("sample") == Some(&Value::Bool(true)),
+            weight: clean_num(e.get("weight")).filter(|w| *w > 0.0 && *w <= 100.0),
+            subs: clean_subs(e.get("subs")),
             date,
         });
     }
@@ -275,6 +320,7 @@ pub fn normalize(raw: Option<&Value>, new_id: &mut dyn FnMut() -> String) -> Sta
             done: t.get("done") == Some(&Value::Bool(true)),
             note: text(t.get("note"), 500),
             sample: t.get("sample") == Some(&Value::Bool(true)),
+            subs: clean_subs(t.get("subs")),
             due,
         });
     }
@@ -290,7 +336,48 @@ pub fn normalize(raw: Option<&Value>, new_id: &mut dyn FnMut() -> String) -> Sta
             sample: l.get("sample") == Some(&Value::Bool(true)),
         });
     }
-    State { v: 1, events, tasks, links, groups }
+    let hm = |v: Option<&Value>| v.and_then(Value::as_str).filter(|t| time_ok(t)).map(str::to_string).unwrap_or_default();
+    let mut classes = vec![];
+    for c in list("classes").iter().filter(|c| c.is_object()) {
+        let course = text(c.get("course"), 60).trim().to_string();
+        let day = clean_num(c.get("day")).filter(|d| (0.0..7.0).contains(d));
+        let (start, end) = (hm(c.get("start")), hm(c.get("end")));
+        let Some(day) = day else { continue };
+        if course.is_empty() || start.is_empty() || classes.len() >= CLASS_MAX {
+            continue;
+        }
+        classes.push(Class { id: clean_id(c.get("id"), new_id), course, day: day as u8, start, end, room: text(c.get("room"), 40), teacher: text(c.get("teacher"), 60) });
+    }
+    let mut sessions = vec![];
+    for x in list("sessions").iter().filter(|x| x.is_object()) {
+        let date = clean_date(x.get("date"));
+        let minutes = clean_num(x.get("minutes")).filter(|m| (1.0..=600.0).contains(m));
+        let Some(minutes) = minutes else { continue };
+        if date.is_empty() {
+            continue;
+        }
+        sessions.push(Session { id: clean_id(x.get("id"), new_id), date, course: text(x.get("course"), 60), minutes: minutes as u32 });
+    }
+    keep_newest(&mut sessions);
+    State { v: 1, events, tasks, links, groups, classes, sessions }
+}
+
+fn clean_subs(v: Option<&Value>) -> Vec<Sub> {
+    let list = v.and_then(Value::as_array).into_iter().flatten();
+    list.filter_map(|s| {
+        let t = text(s.get("t"), 120).trim().to_string();
+        (!t.is_empty()).then(|| Sub { t, done: s.get("done") == Some(&Value::Bool(true)) })
+    })
+    .take(SUB_MAX)
+    .collect()
+}
+
+/// The oldest focus sessions are dropped once the list is full.
+fn keep_newest(sessions: &mut Vec<Session>) {
+    if sessions.len() > SESSION_MAX {
+        sessions.sort_by(|a, b| a.date.cmp(&b.date));
+        sessions.drain(..sessions.len() - SESSION_MAX);
+    }
 }
 
 // ---------- reading the planner ----------
@@ -397,6 +484,7 @@ pub struct NewItem {
     pub note: String,
     /// a group id, or empty for none
     pub group: String,
+    pub weight: String,
 }
 
 impl NewItem {
@@ -412,6 +500,7 @@ impl NewItem {
             max: e.max.to_string(),
             note: e.note.clone(),
             group: e.group.clone().unwrap_or_default(),
+            weight: e.weight.map(|w| w.to_string()).unwrap_or_default(),
         }
     }
 
@@ -438,7 +527,7 @@ impl State {
         let course: String = n.course.trim().chars().take(60).collect();
         let note: String = n.note.trim().chars().take(500).collect();
         if n.kind == "assignment" {
-            return Ok(Built::Task(Task { id, title, course, due: n.date.clone(), done: false, note, sample: false }));
+            return Ok(Built::Task(Task { id, title, course, due: n.date.clone(), done: false, note, sample: false, subs: vec![] }));
         }
         let end_date = if day_num(&n.end_date).is_some() { n.end_date.clone() } else { String::new() };
         if !end_date.is_empty() && end_date < n.date {
@@ -449,7 +538,12 @@ impl State {
         let kind = if KINDS.contains(&n.kind.as_str()) { n.kind.clone() } else { "other".into() };
         let time = if time_ok(&n.time) { n.time.clone() } else { String::new() };
         let group = Some(n.group.clone()).filter(|g| self.groups.iter().any(|x| &x.id == g));
-        Ok(Built::Event(Event { id, kind, title, course, date: n.date.clone(), end_date, time, score, max, note, group, sample: false }))
+        let weight = match n.weight.trim() {
+            "" => None,
+            w => Some(number(w).filter(|w| *w > 0.0 && *w <= 100.0).ok_or("md.errWeight")?),
+        }
+        .filter(|_| kind == "exam");
+        Ok(Built::Event(Event { id, kind, title, course, date: n.date.clone(), end_date, time, score, max, note, group, sample: false, weight, subs: vec![] }))
     }
 
     /// Adds an assignment (as a task) or an exam, project or other event.
@@ -470,19 +564,21 @@ impl State {
         match (built, ev, tk) {
             (Built::Event(mut e), Some(i), _) => {
                 e.sample = self.events[i].sample;
+                e.subs = std::mem::take(&mut self.events[i].subs);
                 self.events[i] = e;
             }
             (Built::Task(mut t), _, Some(i)) => {
                 t.done = self.tasks[i].done;
+                t.subs = std::mem::take(&mut self.tasks[i].subs);
                 t.sample = self.tasks[i].sample;
                 self.tasks[i] = t;
             }
-            (Built::Event(e), None, Some(i)) => {
-                self.tasks.remove(i);
+            (Built::Event(mut e), None, Some(i)) => {
+                e.subs = self.tasks.remove(i).subs;
                 self.events.push(e);
             }
-            (Built::Task(t), Some(i), None) => {
-                self.events.remove(i);
+            (Built::Task(mut t), Some(i), None) => {
+                t.subs = self.events.remove(i).subs;
                 self.tasks.push(t);
             }
             (_, None, None) => {}
@@ -624,6 +720,208 @@ fn score_of(s: &str) -> Result<Option<f64>, &'static str> {
         None => Err("md.errScore"),
         Some(n) if n < 0.0 => Err("md.errNeg"),
         Some(n) => Ok(Some(n)),
+    }
+}
+
+// ---------- steps, lessons, focus time, weighted grades and search ----------
+
+/// Where a course stands against the pass mark.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Need {
+    /// the average to reach on the exams still open, and their share of the grade in percent
+    Score { score: f64, left: f64 },
+    Passed,
+    Failed,
+    OutOfReach { score: f64 },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct CourseGrade {
+    pub average: Option<f64>,
+    pub weighted: bool,
+    pub need: Option<Need>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hit {
+    /// "exam", "assignment", "project", "other", "class" or "link"
+    pub kind: String,
+    pub id: String,
+    pub title: String,
+    pub course: String,
+    pub date: String,
+}
+
+/// Lower case for searching; the Turkish dotted and dotless i all count as "i".
+pub fn fold(s: &str) -> String {
+    s.chars().map(|c| if matches!(c, 'İ' | 'I' | 'ı') { 'i' } else { c }).flat_map(char::to_lowercase).collect()
+}
+
+fn tenth(x: f64) -> f64 {
+    (x * 10.0).round() / 10.0
+}
+
+impl State {
+    fn subs_mut(&mut self, id: &str) -> Option<&mut Vec<Sub>> {
+        match self.tasks.iter_mut().find(|t| t.id == id) {
+            Some(t) => Some(&mut t.subs),
+            None => self.events.iter_mut().find(|e| e.id == id).map(|e| &mut e.subs),
+        }
+    }
+
+    pub fn subs_of(&self, id: &str) -> &[Sub] {
+        let task = self.tasks.iter().find(|t| t.id == id).map(|t| &t.subs);
+        task.or_else(|| self.events.iter().find(|e| e.id == id).map(|e| &e.subs)).map_or(&[], Vec::as_slice)
+    }
+
+    pub fn add_sub(&mut self, id: &str, text: &str) {
+        let t: String = text.trim().chars().take(120).collect();
+        if let Some(v) = self.subs_mut(id).filter(|v| !t.is_empty() && v.len() < SUB_MAX) {
+            v.push(Sub { t, done: false });
+        }
+    }
+
+    pub fn toggle_sub(&mut self, id: &str, i: usize) {
+        if let Some(x) = self.subs_mut(id).and_then(|v| v.get_mut(i)) {
+            x.done = !x.done;
+        }
+    }
+
+    pub fn remove_sub(&mut self, id: &str, i: usize) {
+        if let Some(v) = self.subs_mut(id).filter(|v| i < v.len()) {
+            v.remove(i);
+        }
+    }
+
+    /// Adds a lesson to the week. The error is a translation key.
+    pub fn add_class(&mut self, c: Class) -> Result<(), &'static str> {
+        let cut = |s: &str, n: usize| s.trim().chars().take(n).collect::<String>();
+        let c = Class { course: cut(&c.course, 60), room: cut(&c.room, 40), teacher: cut(&c.teacher, 60), ..c };
+        if c.course.is_empty() {
+            return Err("tt.errCourse");
+        }
+        if !time_ok(&c.start) || (!c.end.is_empty() && (!time_ok(&c.end) || c.end <= c.start)) {
+            return Err("tt.errTime");
+        }
+        if c.day > 6 || self.classes.len() >= CLASS_MAX {
+            return Err("tt.errFull");
+        }
+        self.classes.push(c);
+        Ok(())
+    }
+
+    pub fn delete_class(&mut self, id: &str) {
+        self.classes.retain(|c| c.id != id);
+    }
+
+    /// The lessons of one weekday (0 is Monday), earliest first.
+    pub fn classes_on(&self, day: u8) -> Vec<&Class> {
+        let mut v: Vec<&Class> = self.classes.iter().filter(|c| c.day == day).collect();
+        v.sort_by(|a, b| a.start.cmp(&b.start).then_with(|| a.course.cmp(&b.course)));
+        v
+    }
+
+    pub fn add_session(&mut self, id: String, date: &str, course: &str, minutes: u32) {
+        if minutes == 0 || day_num(date).is_none() {
+            return;
+        }
+        self.sessions.push(Session { id, date: date.into(), course: course.trim().chars().take(60).collect(), minutes: minutes.min(600) });
+        keep_newest(&mut self.sessions);
+    }
+
+    /// Focus minutes per course from `from` to `to` (both included), most first.
+    pub fn focus_between(&self, from: &str, to: &str) -> Vec<(String, u32)> {
+        let mut v: Vec<(String, u32)> = vec![];
+        for x in self.sessions.iter().filter(|x| x.date.as_str() >= from && x.date.as_str() <= to) {
+            match v.iter_mut().find(|(c, _)| *c == x.course) {
+                Some(e) => e.1 += x.minutes,
+                None => v.push((x.course.clone(), x.minutes)),
+            }
+        }
+        v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        v
+    }
+
+    /// The course's average. Once any of its exams has a weight, only weighted exams count, and `need` says what is
+    /// still needed to reach `pass`. Weights that do not add up to 100 yet leave the rest open.
+    pub fn course_grade(&self, course: &str, pass: f64) -> CourseGrade {
+        let exams: Vec<&Event> = self.events.iter().filter(|e| e.kind == "exam" && e.course == course && e.max > 0.0).collect();
+        if !exams.iter().any(|e| e.weight.is_some()) {
+            let graded: Vec<&Event> = exams.into_iter().filter(|e| e.score.is_some()).collect();
+            return CourseGrade { average: State::average(&graded), weighted: false, need: None };
+        }
+        let total = exams.iter().filter_map(|e| e.weight).sum::<f64>().max(100.0);
+        let (mut done, mut got) = (0.0, 0.0);
+        for e in &exams {
+            if let (Some(w), Some(score)) = (e.weight, e.score) {
+                done += w;
+                got += score / e.max * 100.0 * w;
+            }
+        }
+        if done <= 0.0 {
+            return CourseGrade { average: None, weighted: true, need: None };
+        }
+        let left = total - done;
+        let need = if left < 0.001 {
+            if got / total >= pass - 1e-9 { Need::Passed } else { Need::Failed }
+        } else {
+            // rounded up, so that reaching the number shown really passes
+            let score = ((pass * total - got) / left * 10.0 - 1e-6).ceil() / 10.0;
+            if score <= 0.0 {
+                Need::Passed
+            } else if score > 100.0 {
+                Need::OutOfReach { score }
+            } else {
+                Need::Score { score, left: tenth(left / total * 100.0) }
+            }
+        };
+        CourseGrade { average: Some(tenth(got / done)), weighted: true, need: Some(need) }
+    }
+
+    /// The average shown for the whole planner: every graded exam counts once, or, when weights are in use, every course does.
+    pub fn overall(&self) -> Option<f64> {
+        if !self.events.iter().any(|e| e.kind == "exam" && e.weight.is_some()) {
+            return State::average(&self.graded());
+        }
+        let mut seen: Vec<&str> = vec![];
+        let mut list = vec![];
+        for e in self.events.iter().filter(|e| e.kind == "exam") {
+            if !seen.contains(&e.course.as_str()) {
+                seen.push(&e.course);
+                list.extend(self.course_grade(&e.course, 0.0).average);
+            }
+        }
+        (!list.is_empty()).then(|| tenth(list.iter().sum::<f64>() / list.len() as f64))
+    }
+
+    /// Everything whose title, course, note or steps hold all the words of `q`, newest date first.
+    pub fn search(&self, q: &str) -> Vec<Hit> {
+        let words: Vec<String> = fold(q).split_whitespace().map(str::to_string).collect();
+        if words.is_empty() {
+            return vec![];
+        }
+        let has = |parts: &[&str]| {
+            let all = fold(&parts.join("\n"));
+            words.iter().all(|w| all.contains(w.as_str()))
+        };
+        let subs = |v: &[Sub]| v.iter().map(|x| x.t.as_str()).collect::<Vec<_>>().join("\n");
+        let hit = |kind: &str, id: &str, title: &str, course: &str, date: &str| Hit { kind: kind.into(), id: id.into(), title: title.into(), course: course.into(), date: date.into() };
+        let mut out = vec![];
+        for e in self.events.iter().filter(|e| has(&[&e.title, &e.course, &e.note, &subs(&e.subs)])) {
+            out.push(hit(&e.kind, &e.id, &e.title, &e.course, &e.date));
+        }
+        for t in self.tasks.iter().filter(|t| has(&[&t.title, &t.course, &t.note, &subs(&t.subs)])) {
+            out.push(hit("assignment", &t.id, &t.title, &t.course, &t.due));
+        }
+        out.sort_by(|a, b| b.date.cmp(&a.date).then_with(|| a.title.cmp(&b.title)));
+        for c in self.classes.iter().filter(|c| has(&[&c.course, &c.room, &c.teacher])) {
+            out.push(hit("class", &c.id, &c.course, &c.room, ""));
+        }
+        for l in self.links.iter().filter(|l| has(&[&l.name, &l.url])) {
+            out.push(hit("link", &l.id, &l.name, &l.url, ""));
+        }
+        out.truncate(100);
+        out
     }
 }
 
@@ -965,5 +1263,94 @@ mod tests {
         assert!(s.has_samples());
         s.clear_samples();
         assert_eq!((s.events.len(), s.tasks.len(), s.links.len(), s.has_samples()), (1, 0, 0, false));
+    }
+
+    #[test]
+    fn steps_are_added_ticked_removed_and_survive_edits_and_reloading() {
+        let mut s = State::default();
+        s.add_item("t1".into(), &NewItem { kind: "assignment".into(), title: "Lab".into(), date: "2027-01-05".into(), ..NewItem::default() }).unwrap();
+        s.add_sub("t1", "  read  ");
+        s.add_sub("t1", "write");
+        s.add_sub("t1", "   ");
+        s.toggle_sub("t1", 0);
+        s.toggle_sub("t1", 9);
+        s.update_item("t1", &NewItem { kind: "project".into(), title: "Lab".into(), date: "2027-01-05".into(), ..NewItem::default() }).unwrap();
+        assert_eq!(s.subs_of("t1").len(), 2);
+        let back = state(serde_json::to_value(&s).unwrap());
+        assert_eq!(back.subs_of("t1"), [Sub { t: "read".into(), done: true }, Sub { t: "write".into(), done: false }]);
+        s.remove_sub("t1", 0);
+        assert_eq!(s.subs_of("t1")[0].t, "write");
+    }
+
+    #[test]
+    fn a_weighted_course_says_what_the_rest_must_bring() {
+        let exam = |id: &str, score: Value, weight: Value| json!({"id":id,"type":"exam","title":id,"course":"Math","date":"2027-01-01","score":score,"max":100,"weight":weight});
+        let s = state(json!({"events":[exam("mid", json!(40), json!(40)), exam("final", json!(null), json!(60))]}));
+        let g = s.course_grade("Math", 50.0);
+        assert_eq!((g.average, g.weighted), (Some(40.0), true));
+        // 40·40 + x·60 = 50·100, so x = 56.66… rounded up
+        assert_eq!(g.need, Some(Need::Score { score: 56.7, left: 60.0 }));
+        // the final is not entered yet: the other 60 percent is still open
+        let only = state(json!({"events":[exam("mid", json!(100), json!(40))]}));
+        assert_eq!(only.course_grade("Math", 50.0).need, Some(Need::Score { score: 16.7, left: 60.0 }));
+        assert_eq!(only.course_grade("Math", 30.0).need, Some(Need::Passed));
+        let low = state(json!({"events":[exam("mid", json!(0), json!(80)), exam("final", json!(null), json!(20))]}));
+        assert_eq!(low.course_grade("Math", 50.0).need, Some(Need::OutOfReach { score: 250.0 }));
+        let over = state(json!({"events":[exam("mid", json!(30), json!(100))]}));
+        assert_eq!(over.course_grade("Math", 50.0).need, Some(Need::Failed));
+    }
+
+    #[test]
+    fn without_weights_the_average_is_as_before() {
+        let exam = |id: &str, course: &str, score: u32, weight: Value| json!({"id":id,"type":"exam","title":id,"course":course,"date":"2027-01-01","score":score,"max":100,"weight":weight});
+        let s = state(json!({"events":[exam("a","X",100,json!(null)), exam("b","X",100,json!(null)), exam("c","Y",40,json!(null))]}));
+        assert_eq!(s.overall(), Some(80.0));
+        // with a weight anywhere, each course counts once
+        let w = state(json!({"events":[exam("a","X",100,json!(100)), exam("c","Y",40,json!(null))]}));
+        assert_eq!(w.overall(), Some(70.0));
+    }
+
+    #[test]
+    fn lessons_are_checked_and_listed_by_time() {
+        let c = |id: &str, start: &str, end: &str| Class { id: id.into(), course: "Math".into(), day: 2, start: start.into(), end: end.into(), room: String::new(), teacher: String::new() };
+        let mut s = State::default();
+        assert_eq!(s.add_class(c("a", "", "")), Err("tt.errTime"));
+        assert_eq!(s.add_class(c("a", "10:00", "09:00")), Err("tt.errTime"));
+        assert_eq!(s.add_class(Class { course: " ".into(), ..c("a", "10:00", "") }), Err("tt.errCourse"));
+        s.add_class(c("b", "13:00", "14:00")).unwrap();
+        s.add_class(c("a", "09:00", "")).unwrap();
+        assert_eq!(s.classes_on(2).iter().map(|x| x.id.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+        assert!(s.classes_on(3).is_empty());
+        s.delete_class("a");
+        assert_eq!(state(serde_json::to_value(&s).unwrap()), s);
+    }
+
+    #[test]
+    fn focus_time_is_summed_per_course_and_capped() {
+        let mut s = State::default();
+        s.add_session("1".into(), "2027-01-04", "Math", 25);
+        s.add_session("2".into(), "2027-01-05", "Art", 50);
+        s.add_session("3".into(), "2027-01-05", "Math", 30);
+        s.add_session("4".into(), "2027-01-05", "Math", 0);
+        assert_eq!(s.focus_between("2027-01-04", "2027-01-10"), [("Math".to_string(), 55), ("Art".to_string(), 50)]);
+        for i in 0..SESSION_MAX {
+            s.add_session(format!("n{i}"), "2027-02-01", "", 1);
+        }
+        assert_eq!(s.sessions.len(), SESSION_MAX);
+        assert!(s.sessions.iter().all(|x| x.date == "2027-02-01"));
+    }
+
+    #[test]
+    fn search_finds_every_word_in_any_field_and_reads_turkish_letters() {
+        let s = state(json!({
+            "events":[{"id":"e1","type":"exam","title":"İngilizce vize","course":"ING 101","date":"2027-01-10","note":"unit 3"}],
+            "tasks":[{"id":"t1","title":"Rapor","course":"Fizik","due":"2027-01-02","subs":[{"t":"grafik çiz"}]}],
+            "classes":[{"id":"c1","course":"Fizik","day":0,"start":"09:00","room":"B12"}]
+        }));
+        let ids = |q: &str| s.search(q).into_iter().map(|h| h.id).collect::<Vec<_>>();
+        assert_eq!(ids("ingilizce UNIT"), ["e1"]);
+        assert_eq!(ids("fizik"), ["t1", "c1"]);
+        assert_eq!(ids("GRAFİK"), ["t1"]);
+        assert!(ids("  ").is_empty() && ids("kimya").is_empty());
     }
 }
